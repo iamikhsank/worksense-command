@@ -612,6 +612,8 @@ export default function App() {
         <ApiAuthGate
           initialApiUrl={getStoredApiConfig().apiUrl}
           initialError={authError}
+          theme={theme}
+          onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
           onConnect={handleConnectApi}
           onEnterDemo={handleEnterDemo}
         />
