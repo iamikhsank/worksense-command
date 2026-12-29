@@ -1,0 +1,215 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "SF Pro Display", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: "SF Pro Display", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "SF Pro Display", -apple-system, BlinkMacSystemFont, sans-serif;
+}
+
+:root {
+  color-scheme: light;
+  --surface-canvas: #f8fafc;
+  --surface-card: #ffffff;
+  --surface-subtle: #f1f5f9;
+  --border-subtle: #e2e8f0;
+  --text-primary: #0f172a;
+  --text-muted: #475569;
+  --chart-grid: rgba(148, 163, 184, 0.22);
+  --chart-axis: #475569;
+  --chart-cursor: rgba(100, 116, 139, 0.28);
+  --chart-track: rgba(226, 232, 240, 0.52);
+  --chart-dot-stroke: #ffffff;
+}
+
+.dark {
+  color-scheme: dark;
+  --surface-canvas: #090e1a;
+  --surface-card: #0f1623;
+  --surface-subtle: #161f30;
+  --border-subtle: rgba(51, 65, 85, 0.65);
+  --text-primary: #f8fafc;
+  --text-muted: #94a3b8;
+  --chart-grid: rgba(148, 163, 184, 0.14);
+  --chart-axis: #94a3b8;
+  --chart-cursor: rgba(148, 163, 184, 0.26);
+  --chart-track: rgba(30, 41, 59, 0.62);
+  --chart-dot-stroke: #0f1623;
+}
+
+@layer base {
+  a[href],
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="switch"]:not([aria-disabled="true"]),
+  select:not(:disabled),
+  summary,
+  label[for] {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [aria-disabled="true"],
+  select:disabled,
+  input:disabled {
+    cursor: not-allowed;
+  }
+
+  @media (max-width: 767px) {
+    button,
+    a[href],
+    select,
+    [role="button"],
+    [role="tab"],
+    [role="switch"] {
+      min-height: 44px;
+      min-width: 44px;
+    }
+
+    input:not([type="checkbox"]):not([type="radio"]),
+    select,
+    textarea {
+      min-height: 44px;
+      font-size: 16px;
+    }
+  }
+}
+
+html,
+body {
+  font-family: var(--font-sans) !important;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
+  letter-spacing: -0.01em;
+}
+
+button,
+input,
+select,
+textarea,
+code,
+pre,
+kbd,
+svg,
+text,
+tspan,
+.recharts-wrapper,
+.recharts-surface,
+.recharts-text,
+.recharts-cartesian-axis-tick-value,
+.recharts-legend-item-text,
+.recharts-tooltip-wrapper {
+  font-family: var(--font-sans) !important;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Hide all scrollbars globally while preserving smooth scroll */
+*,
+*::before,
+*::after,
+html,
+body,
+.thin-scroll {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+
+*::-webkit-scrollbar,
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+.thin-scroll::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+/* Executive frosted-glass tooltip (anti-slop: crisp border, tinted shadow, zero neon glow) */
+.chart-tooltip-glass {
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid rgba(203, 213, 225, 0.85);
+  box-shadow:
+    0 14px 28px -8px rgba(15, 23, 42, 0.14),
+    0 4px 10px -4px rgba(15, 23, 42, 0.06);
+}
+
+.dark .chart-tooltip-glass {
+  background: rgba(15, 22, 35, 0.96);
+  border: 1px solid rgba(71, 85, 105, 0.72);
+  box-shadow:
+    0 18px 34px -8px rgba(2, 6, 23, 0.68),
+    0 4px 12px -4px rgba(2, 6, 23, 0.45);
+}
+
+/* Skeleton shimmer */
+@keyframes agyShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.agy-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(226, 232, 240, 0.55) 25%,
+    rgba(241, 245, 249, 0.92) 50%,
+    rgba(226, 232, 240, 0.55) 75%
+  );
+  background-size: 200% 100%;
+  animation: agyShimmer 1.6s ease-in-out infinite;
+}
+
+.dark .agy-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(30, 41, 59, 0.55) 25%,
+    rgba(51, 65, 85, 0.85) 50%,
+    rgba(30, 41, 59, 0.55) 75%
+  );
+  background-size: 200% 100%;
+}
+
+/* Ops Map flow pipe animation */
+@keyframes opsPipeFlow {
+  from {
+    stroke-dashoffset: 36;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.ops-pipe-flow-anim {
+  stroke-dasharray: 7 11;
+  animation: opsPipeFlow 1.4s linear infinite;
+}
+
+.ops-flow-paused .ops-pipe-flow-anim {
+  animation-play-state: paused;
+}
+
+/* Accessibility: respect prefers-reduced-motion (antislop R-39) */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .agy-shimmer {
+    animation: none !important;
+  }
+}
