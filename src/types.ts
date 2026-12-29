@@ -4,6 +4,7 @@ export type QueueStatus =
   | 'STAGING_DEPLOYED'
   | 'READY_LOCAL'
   | 'QA_PASSED'
+  | 'APPROVED_PROD'
   | 'QA_FAILED'
   | 'NEEDS_HUMAN_REVIEW'
   | 'PAUSED'
@@ -225,4 +226,9 @@ export interface ToastMessage {
   tone: 'success' | 'error' | 'info';
   title: string;
   detail?: string;
+}
+
+export interface ApproveProductionPayload {
+  queue_id: string;
+  approval_note?: string;
 }

@@ -35,10 +35,12 @@ import {
 } from '../config/schema';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import type {
+  ApproveProductionPayload,
   BuilderQueueRow,
   CreateQueuePayload,
   ExecTarget,
   OwnerNotePrefill,
+  QaLogRow,
   QueueStatus,
   UpdateQueueStatusPayload
 } from '../types';
@@ -55,6 +57,7 @@ import {
 
 interface QueuePageProps {
   queue: BuilderQueueRow[];
+  qaLogs: QaLogRow[];
   isAdmin: boolean;
   initialStatusFilter: string;
   initialPodFilter: string;
@@ -62,6 +65,7 @@ interface QueuePageProps {
   onSelectItem: (item: BuilderQueueRow | null) => void;
   onCreateItem: (payload: CreateQueuePayload) => Promise<boolean>;
   onUpdateQueue: (payload: UpdateQueueStatusPayload) => Promise<boolean>;
+  onApproveProduction: (payload: ApproveProductionPayload) => Promise<boolean>;
   onOpenOwnerNote: (prefill: OwnerNotePrefill) => void;
 }
 
@@ -80,6 +84,7 @@ const DEFAULT_FORM: CreateQueuePayload = {
 
 export function QueuePage({
   queue,
+  qaLogs,
   isAdmin,
   initialStatusFilter,
   initialPodFilter,
@@ -87,6 +92,7 @@ export function QueuePage({
   onSelectItem,
   onCreateItem,
   onUpdateQueue,
+  onApproveProduction,
   onOpenOwnerNote
 }: QueuePageProps) {
   const [search, setSearch] = useState('');
@@ -106,7 +112,29 @@ export function QueuePage({
   const [drawerNotes, setDrawerNotes] = useState('');
   const [drawerSaving, setDrawerSaving] = useState(false);
 
-  useBodyScrollLock(Boolean(selectedItem));
+  // 1-Click Approve for Production modal state
+  const [approvalTarget, setApprovalTarget] = useState<BuilderQueueRow | null>(null);
+  const [approvalNote, setApprovalNote] = useState('');
+  const [approvalSaving, setApprovalSaving] = useState(false);
+
+  useBodyScrollLock(Boolean(selectedItem || approvalTarget));
+
+  const latestQaPassedByQueueId = useMemo(() => {
+    const map = new Map<string, QaLogRow>();
+    const sorted = [...qaLogs]
+      .filter((log) => safeText(log.verdict, '').toUpperCase() === 'QA_PASSED')
+      .sort(
+        (a, b) =>
+          parseWibTimestamp(b.checked_at_wib) - parseWibTimestamp(a.checked_at_wib) ||
+          safeText(b.qa_id, '').localeCompare(safeText(a.qa_id, ''))
+      );
+    for (const log of sorted) {
+      if (!map.has(log.queue_id)) {
+        map.set(log.queue_id, log);
+      }
+    }
+    return map;
+  }, [qaLogs]);
 
   useEffect(() => {
     if (!selectedItem) return;
@@ -116,7 +144,12 @@ export function QueuePage({
 
   const pipelineStats = useMemo(() => {
     const total = queue.length;
-    const passed = queue.filter((q) => q.status === 'QA_PASSED' || q.status === 'MERGED_DONE').length;
+    const passed = queue.filter(
+      (q) =>
+        q.status === 'QA_PASSED' ||
+        q.status === 'APPROVED_PROD' ||
+        q.status === 'MERGED_DONE'
+    ).length;
     const cloud = queue.filter(
       (q) => q.status === 'READY_CLOUD' || q.status === 'STAGING_DEPLOYED'
     ).length;
@@ -226,7 +259,34 @@ export function QueuePage({
     }
   };
 
+  const openApprovalModal = (row: BuilderQueueRow) => {
+    setApprovalTarget(row);
+    setApprovalNote('');
+  };
+
+  const handleConfirmApproval = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!approvalTarget) return;
+    setApprovalSaving(true);
+    const ok = await onApproveProduction({
+      queue_id: approvalTarget.queue_id,
+      approval_note: approvalNote.trim() || undefined
+    });
+    setApprovalSaving(false);
+    if (ok) {
+      setApprovalTarget(null);
+      setApprovalNote('');
+    }
+  };
+
   const handleInlineStatusChange = async (queueId: string, nextStatus: QueueStatus) => {
+    if (nextStatus === 'APPROVED_PROD') {
+      const target = queue.find((item) => item.queue_id === queueId);
+      if (target) {
+        openApprovalModal(target);
+      }
+      return;
+    }
     setUpdatingId(queueId);
     await onUpdateQueue({ queue_id: queueId, status: nextStatus });
     setUpdatingId(null);
@@ -234,6 +294,10 @@ export function QueuePage({
 
   const handleSaveDrawer = async (resetRetry = false) => {
     if (!selectedItem) return;
+    if (drawerStatus === 'APPROVED_PROD' && selectedItem.status !== 'APPROVED_PROD') {
+      openApprovalModal(selectedItem);
+      return;
+    }
     setDrawerSaving(true);
     await onUpdateQueue({
       queue_id: selectedItem.queue_id,
@@ -594,6 +658,18 @@ export function QueuePage({
                           </TableCell>
                           <TableCell className="text-right">
                             <div className="inline-flex items-center justify-end gap-1.5">
+                              {isAdmin && row.status === 'QA_PASSED' ? (
+                                <Button
+                                  variant="success"
+                                  size="sm"
+                                  disabled={busy}
+                                  onClick={() => openApprovalModal(row)}
+                                  title="Setujui rilis produksi (APPROVED_PROD)"
+                                >
+                                  <Icon name="checkCircle" size={13} />
+                                  Approve Prod
+                                </Button>
+                              ) : null}
                               {stagingHref ? (
                                 <a
                                   href={stagingHref}
@@ -690,6 +766,18 @@ export function QueuePage({
                           ))}
                         </select>
                       </div>
+                    ) : null}
+                    {isAdmin && row.status === 'QA_PASSED' ? (
+                      <Button
+                        variant="success"
+                        size="sm"
+                        disabled={busy}
+                        className="mt-3 min-h-[44px] w-full"
+                        onClick={() => openApprovalModal(row)}
+                      >
+                        <Icon name="checkCircle" size={14} />
+                        Approve for Production
+                      </Button>
                     ) : null}
                     <div className="mt-3 flex items-center gap-2">
                       {stagingHref ? (
@@ -955,7 +1043,50 @@ export function QueuePage({
                 </div>
               </div>
 
-              {/* Admin Controls: 11 Status + Edit Notes + Quick Tags + Reset Retry */}
+              {/* 1-Click Production Approval Gate (Admin) */}
+              {isAdmin && selectedItem.status === 'APPROVED_PROD' ? (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 p-3.5 text-xs text-emerald-900 dark:border-emerald-800/80 dark:bg-emerald-950/40 dark:text-emerald-200">
+                  <div className="flex items-center gap-2 font-semibold">
+                    <Icon name="checkCircle" size={15} />
+                    <span>Disetujui untuk Rilis Produksi (APPROVED_PROD)</span>
+                  </div>
+                  <p className="mt-1 text-[11px] leading-relaxed text-emerald-800 dark:text-emerald-300">
+                    Menunggu eksekusi otomatis Mode 2 oleh F01-COMMAND.AGY (buat versi immutable dan update deployment /exec atau merge PR).
+                  </p>
+                </div>
+              ) : isAdmin && selectedItem.status === 'QA_PASSED' ? (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-4 dark:border-emerald-800/80 dark:bg-emerald-950/35">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <h4 className="text-xs font-semibold text-emerald-950 dark:text-emerald-100">
+                        Siap Rilis Produksi
+                      </h4>
+                      <p className="mt-0.5 text-[11px] text-emerald-800 dark:text-emerald-300">
+                        {latestQaPassedByQueueId.has(selectedItem.queue_id)
+                          ? `QA_PASSED (${latestQaPassedByQueueId.get(selectedItem.queue_id)?.qa_id}) terverifikasi. Klik untuk memberi izin Mode 2.`
+                          : 'Belum ada entri QA_PASSED di tab QA_LOGS.'}
+                      </p>
+                    </div>
+                    <Button
+                      variant="success"
+                      size="sm"
+                      disabled={!latestQaPassedByQueueId.has(selectedItem.queue_id)}
+                      onClick={() => openApprovalModal(selectedItem)}
+                    >
+                      <Icon name="checkCircle" size={14} />
+                      Approve for Production
+                    </Button>
+                  </div>
+                </div>
+              ) : isAdmin && selectedItem.status === 'STAGING_DEPLOYED' ? (
+                <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5 text-[11px] text-slate-600 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-300">
+                  Tombol Approve for Production akan aktif setelah status menjadi{' '}
+                  <span className="font-semibold text-slate-900 dark:text-white">QA_PASSED</span>{' '}
+                  dengan riwayat verdict di tab QA_LOGS.
+                </div>
+              ) : null}
+
+              {/* Admin Controls: 12 Status + Edit Notes + Quick Tags + Reset Retry */}
               {isAdmin ? (
                 <div className="space-y-3 rounded-xl border border-blue-200/80 bg-blue-50/40 p-4 dark:border-blue-900/70 dark:bg-blue-950/20">
                   <div className="flex items-center justify-between gap-2">
@@ -1064,6 +1195,98 @@ export function QueuePage({
           </div>
         </div>
       ) : null}
+
+      {/* Approve for Production Confirmation Modal */}
+      <FormModal
+        open={Boolean(approvalTarget)}
+        title="Approve for Production"
+        subtitle="Mencatat persetujuan Owner [APPROVED_BY_OWNER] untuk dipromosikan otomatis oleh F01-COMMAND.AGY."
+        onClose={() => {
+          if (!approvalSaving) {
+            setApprovalTarget(null);
+            setApprovalNote('');
+          }
+        }}
+      >
+        {approvalTarget ? (
+          <form onSubmit={handleConfirmApproval} className="space-y-4">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs dark:border-slate-800 dark:bg-slate-900/70">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono font-semibold text-slate-900 dark:text-white">
+                  {approvalTarget.queue_id}
+                </span>
+                <StatusBadge value={approvalTarget.status} compact />
+              </div>
+              <p className="mt-1 font-semibold text-slate-900 dark:text-white">
+                {safeText(approvalTarget.project_name)}
+              </p>
+              <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">
+                {approvalTarget.owner_pod} | {approvalTarget.target_builder} | {approvalTarget.exec_target}
+              </p>
+            </div>
+
+            {latestQaPassedByQueueId.has(approvalTarget.queue_id) ? (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/80 p-3 text-xs text-emerald-900 dark:border-emerald-800/80 dark:bg-emerald-950/40 dark:text-emerald-200">
+                <div className="flex items-center gap-1.5 font-semibold">
+                  <Icon name="checkCircle" size={14} />
+                  <span>
+                    Evidence QA_PASSED: {latestQaPassedByQueueId.get(approvalTarget.queue_id)?.qa_id}
+                  </span>
+                </div>
+                <p className="mt-1 text-[11px] text-emerald-800 dark:text-emerald-300">
+                  Skor {latestQaPassedByQueueId.get(approvalTarget.queue_id)?.feature_score}/100 |{' '}
+                  {latestQaPassedByQueueId.get(approvalTarget.queue_id)?.auditor_engine} |{' '}
+                  {latestQaPassedByQueueId.get(approvalTarget.queue_id)?.checked_at_wib} WIB
+                </p>
+              </div>
+            ) : (
+              <div
+                role="alert"
+                className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 dark:border-rose-800 dark:bg-rose-950/60 dark:text-rose-200"
+              >
+                Proyek ini belum memiliki verdict QA_PASSED di tab QA_LOGS. Approval produksi diblokir sesuai SYSTEM_RULES.md.
+              </div>
+            )}
+
+            <div>
+              <label
+                htmlFor="ws-approval-note"
+                className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200"
+              >
+                Catatan Persetujuan (opsional)
+              </label>
+              <Input
+                id="ws-approval-note"
+                value={approvalNote}
+                maxLength={240}
+                onChange={(e) => setApprovalNote(e.target.value)}
+                placeholder="Contoh: OK rilis produksi malam ini"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <Button
+                variant="secondary"
+                disabled={approvalSaving}
+                onClick={() => {
+                  setApprovalTarget(null);
+                  setApprovalNote('');
+                }}
+              >
+                Batal
+              </Button>
+              <Button
+                type="submit"
+                variant="success"
+                disabled={approvalSaving || !latestQaPassedByQueueId.has(approvalTarget.queue_id)}
+              >
+                <Icon name="checkCircle" size={14} />
+                {approvalSaving ? 'Menyimpan Approval...' : 'Konfirmasi Approve Production'}
+              </Button>
+            </div>
+          </form>
+        ) : null}
+      </FormModal>
     </div>
   );
 }

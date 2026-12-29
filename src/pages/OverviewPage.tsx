@@ -90,7 +90,7 @@ export function OverviewPage({
   ).length;
   const readyLocalCount = queue.filter((q) => q.status === 'READY_LOCAL').length;
   const qaPassedCount = queue.filter(
-    (q) => q.status === 'QA_PASSED' || q.status === 'MERGED_DONE'
+    (q) => q.status === 'QA_PASSED' || q.status === 'APPROVED_PROD' || q.status === 'MERGED_DONE'
   ).length;
   const failedReviewCount = queue.filter(
     (q) => q.status === 'QA_FAILED' || q.status === 'NEEDS_HUMAN_REVIEW'
@@ -175,7 +175,7 @@ export function OverviewPage({
       const day = safeText(row.created_at_wib, '').slice(5, 10) || 'N/A';
       const cur = dateMap.get(day) ?? { total: 0, passed: 0 };
       cur.total += 1;
-      if (row.status === 'QA_PASSED' || row.status === 'MERGED_DONE') {
+      if (row.status === 'QA_PASSED' || row.status === 'APPROVED_PROD' || row.status === 'MERGED_DONE') {
         cur.passed += 1;
       }
       dateMap.set(day, cur);

@@ -29,6 +29,7 @@ import type {
   AddOwnerNotePayload,
   AlertStatus,
   AppRoute,
+  ApproveProductionPayload,
   BuilderQueueRow,
   CreateQueuePayload,
   OpsBootstrapData,
@@ -356,6 +357,35 @@ export default function App() {
       );
       setSelectedQueueItem((curr) => (curr?.queue_id === payload.queue_id ? res.data! : curr));
       pushToast('success', 'Pipeline diperbarui', `${payload.queue_id} -> ${res.data.status}`);
+      return true;
+    },
+    [pushToast]
+  );
+
+  const handleApproveForProduction = useCallback(
+    async (payload: ApproveProductionPayload): Promise<boolean> => {
+      const res = await gasClient.approveForProduction(payload);
+      if (!res.success || !res.data) {
+        pushToast('error', 'Approval produksi gagal', res.error || 'Aksi ditolak.');
+        return false;
+      }
+      setData((prev) =>
+        prev
+          ? {
+              ...prev,
+              queue: prev.queue.map((item) =>
+                item.queue_id === payload.queue_id ? res.data! : item
+              ),
+              syncedAtWib: res.meta?.timestampWib ?? prev.syncedAtWib
+            }
+          : prev
+      );
+      setSelectedQueueItem((curr) => (curr?.queue_id === payload.queue_id ? res.data! : curr));
+      pushToast(
+        'success',
+        'Disetujui untuk Produksi',
+        `${payload.queue_id} -> APPROVED_PROD (siap diproses F01-COMMAND.AGY)`
+      );
       return true;
     },
     [pushToast]
@@ -702,6 +732,7 @@ export default function App() {
               <QueuePage
                 key={`${queueFilterPreset.status}-${queueFilterPreset.ownerPod}`}
                 queue={filteredQueue}
+                qaLogs={data.qaLogs}
                 isAdmin={isAdmin}
                 initialStatusFilter={queueFilterPreset.status}
                 initialPodFilter={queueFilterPreset.ownerPod}
@@ -709,6 +740,7 @@ export default function App() {
                 onSelectItem={setSelectedQueueItem}
                 onCreateItem={handleCreateQueueItem}
                 onUpdateQueue={handleUpdateQueue}
+                onApproveProduction={handleApproveForProduction}
                 onOpenOwnerNote={(prefill) => handleOpenOwnerNote(prefill)}
               />
             ) : route === '/roster' ? (

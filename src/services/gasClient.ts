@@ -10,6 +10,7 @@ import type {
   AddOwnerNotePayload,
   AddOwnerNoteResult,
   AgentRosterRow,
+  ApproveProductionPayload,
   BuilderQueueRow,
   CreateQueuePayload,
   OpsBootstrapData,
@@ -434,18 +435,72 @@ export const gasClient = {
       };
     }
     const current = store.queue[idx];
+    const nowWib = formatNowWib();
     const updated: BuilderQueueRow = {
       ...current,
       status: payload.status ?? current.status,
       notes: payload.notes !== undefined ? payload.notes.trim() : current.notes,
-      retry_count: payload.reset_retry ? 0 : current.retry_count
+      retry_count: payload.reset_retry ? 0 : current.retry_count,
+      updated_at_wib: nowWib,
+      updated_by: store.user.isPrimaryAdmin ? 'OWNER_WEB' : 'VIEWER_WEB'
     };
     store.queue = store.queue.map((item, i) => (i === idx ? updated : item));
     return {
       success: true,
       data: updated,
       error: null,
-      meta: { action: 'UPDATE_QUEUE_STATUS', timestampWib: formatNowWib() }
+      meta: { action: 'UPDATE_QUEUE_STATUS', timestampWib: nowWib }
+    };
+  },
+
+  async approveForProduction(
+    payload: ApproveProductionPayload
+  ): Promise<RpcResponse<BuilderQueueRow>> {
+    if (isGasRuntime()) {
+      return invokeGasRpc<BuilderQueueRow>('opsWeb_approveForProduction', [payload]);
+    }
+    const store = getDemoStore();
+    if (!store.user.permissions.includes('*')) return forbiddenDemo('write:queue');
+    const idx = store.queue.findIndex((item) => item.queue_id === payload.queue_id);
+    if (idx === -1) {
+      return {
+        success: false,
+        data: null,
+        error: `NOT_FOUND: Queue ID ${payload.queue_id} tidak ditemukan.`,
+        meta: { code: 'NOT_FOUND', timestampWib: formatNowWib() }
+      };
+    }
+    const hasQaPassed = store.qaLogs.some(
+      (log) => log.queue_id === payload.queue_id && log.verdict.toUpperCase() === 'QA_PASSED'
+    );
+    if (!hasQaPassed) {
+      return {
+        success: false,
+        data: null,
+        error: `VALIDATION_ERROR: Proyek ${payload.queue_id} belum memiliki verdict QA_PASSED di tab QA_LOGS.`,
+        meta: { code: 'VALIDATION_ERROR', timestampWib: formatNowWib() }
+      };
+    }
+    const current = store.queue[idx];
+    const nowWib = formatNowWib();
+    const noteSuffix = (payload.approval_note || '').trim();
+    const tag = noteSuffix
+      ? `[APPROVED_BY_OWNER ${nowWib} WIB] ${noteSuffix}`
+      : `[APPROVED_BY_OWNER ${nowWib} WIB]`;
+    const mergedNotes = current.notes && current.notes !== '-' ? `${current.notes} | ${tag}` : tag;
+    const updated: BuilderQueueRow = {
+      ...current,
+      status: 'APPROVED_PROD',
+      notes: mergedNotes,
+      updated_at_wib: nowWib,
+      updated_by: 'OWNER_WEB'
+    };
+    store.queue = store.queue.map((item, i) => (i === idx ? updated : item));
+    return {
+      success: true,
+      data: updated,
+      error: null,
+      meta: { action: 'APPROVE_FOR_PRODUCTION', timestampWib: nowWib }
     };
   },
 

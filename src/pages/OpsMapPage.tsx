@@ -124,7 +124,7 @@ function classifyQueueStatus(status: string): { tone: PipeTone; flowing: boolean
   if (s === 'NEEDS_HUMAN_REVIEW' || s === 'READY_LOCAL' || s === 'PAUSED') {
     return { tone: 'warn', flowing: s !== 'PAUSED', weight: 3.5 };
   }
-  if (s === 'QA_PASSED' || s === 'MERGED_DONE' || s === 'STAGING_DEPLOYED') {
+  if (s === 'QA_PASSED' || s === 'APPROVED_PROD' || s === 'MERGED_DONE' || s === 'STAGING_DEPLOYED') {
     return { tone: 'positive', flowing: false, weight: 3 };
   }
   if (s === 'DROPPED' || s === 'ARCHIVED') {

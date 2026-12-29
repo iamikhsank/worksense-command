@@ -5,6 +5,7 @@ function resolveVariant(value: string): NonNullable<BadgeProps['variant']> {
   const key = value.toUpperCase();
   if (
     key === 'QA_PASSED' ||
+    key === 'APPROVED_PROD' ||
     key === 'ACTIVE' ||
     key === 'RESOLVED' ||
     key === 'MERGED_DONE' ||
