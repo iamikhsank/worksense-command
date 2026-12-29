@@ -121,7 +121,7 @@ export const SIGNAL_CATEGORY_COLORS: Record<string, string> = {
   CONTENT: '#2563eb',
   COMPETITOR: '#d97706',
   DATASET: '#059669',
-  UI_REF: '#7c3aed'
+  UI_REF: '#0d9488'
 };
 
 export interface ExternalLinkItem {

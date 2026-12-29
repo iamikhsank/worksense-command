@@ -28,8 +28,8 @@ export function EmptyState({
         className
       )}
     >
-      <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-slate-200/90 bg-white text-slate-600 shadow-xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-        <Icon name={icon} size={22} />
+      <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200/90 bg-white text-slate-600 shadow-xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+        <Icon name={icon} size={20} />
       </div>
       <h3 className="text-sm font-semibold tracking-tight text-slate-900 dark:text-white">
         {title}

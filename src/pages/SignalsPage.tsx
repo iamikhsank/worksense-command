@@ -632,7 +632,7 @@ export function SignalsPage({
           className="fixed inset-0 z-50 flex justify-end"
         >
           <div
-            className="fixed inset-0 bg-slate-950/50 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-slate-950/55"
             onClick={() => onSelectSignal(null)}
           />
           <div className="relative z-10 flex h-full w-full max-w-lg flex-col bg-white shadow-2xl dark:bg-[#0C111D]">

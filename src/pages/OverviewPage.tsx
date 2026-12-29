@@ -256,7 +256,7 @@ export function OverviewPage({
   return (
     <div className="animate-fade-in space-y-5">
       {/* Personalized Executive Greeting Banner (Req 10 & Req 14) */}
-      <section className="flex flex-wrap items-end justify-between gap-3 rounded-2xl border border-slate-200/90 bg-white px-5 py-4 shadow-2xs dark:border-slate-800 dark:bg-[#0F1624]">
+      <section className="flex flex-wrap items-end justify-between gap-3 rounded-xl border border-slate-200/90 bg-white px-5 py-4 shadow-2xs dark:border-slate-800 dark:bg-[#0F1624]">
         <div className="min-w-0">
           <h2 className="text-xl font-semibold tracking-tight text-slate-950 sm:text-2xl dark:text-white">
             Halo, {displayName}
@@ -288,8 +288,9 @@ export function OverviewPage({
       </section>
 
       {/* Row 1: 4 Executive KPI Tiles (dashboard-design: calm, wordless, goal-beside-number) */}
-      <section aria-label="KPI Eksekutif" className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+      <section aria-label="KPI Eksekutif" className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-[1.45fr_1fr_1fr_1fr]">
         <KpiCard
+          prominent
           label="Delivery Pipeline"
           value={totalQueue}
           targetSuffix="item"

@@ -1,26 +1,24 @@
 export type AvailableChartColorsKeys =
   | 'blue'
   | 'emerald'
-  | 'violet'
   | 'amber'
   | 'gray'
   | 'cyan'
   | 'rose'
-  | 'indigo'
   | 'orange'
-  | 'teal';
+  | 'teal'
+  | 'sky';
 
 export const CHART_HEX_COLORS: Record<AvailableChartColorsKeys, string> = {
   blue: '#2563eb',
   emerald: '#059669',
-  violet: '#7c3aed',
   amber: '#d97706',
   gray: '#64748b',
   cyan: '#0284c7',
   rose: '#e11d48',
-  indigo: '#4f46e5',
   orange: '#ea580c',
-  teal: '#0d9488'
+  teal: '#0d9488',
+  sky: '#0369a1'
 };
 
 export const AVAILABLE_CHART_COLORS: AvailableChartColorsKeys[] = [
@@ -29,9 +27,9 @@ export const AVAILABLE_CHART_COLORS: AvailableChartColorsKeys[] = [
   'amber',
   'cyan',
   'rose',
-  'indigo',
-  'orange',
   'teal',
+  'orange',
+  'sky',
   'gray'
 ];
 

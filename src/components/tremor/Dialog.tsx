@@ -15,7 +15,7 @@ export function DialogOverlay({
   return (
     <DialogPrimitives.Overlay
       className={cx(
-        'fixed inset-0 z-[100] overscroll-contain bg-black/50 backdrop-blur-[2px]',
+        'fixed inset-0 z-[100] overscroll-contain bg-slate-950/55',
         className
       )}
       {...props}
@@ -33,7 +33,7 @@ export function DialogContent({
       <DialogOverlay />
       <DialogPrimitives.Content
         className={cx(
-          'fixed left-1/2 top-1/2 z-[101] flex max-h-[90vh] w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden overscroll-contain rounded-2xl border border-slate-200 bg-white shadow-2xl outline-none',
+          'fixed left-1/2 top-1/2 z-[101] flex max-h-[90vh] w-[calc(100vw-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden overscroll-contain rounded-xl border border-slate-200 bg-white shadow-2xl outline-none',
           'dark:border-slate-800 dark:bg-slate-900',
           className
         )}

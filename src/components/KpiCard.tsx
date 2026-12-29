@@ -1,6 +1,6 @@
 import { cx } from '../lib/utils';
 import { formatNumberId } from '../utils/format';
-import { Icon, type IconName } from './Icon';
+import type { IconName } from './Icon';
 import { CategoryBar, type CategoryBarSegment } from './tremor/CategoryBar';
 import { Sparkline } from './tremor/Sparkline';
 
@@ -41,7 +41,10 @@ export interface KpiCardProps {
   tone?: KpiTone;
   /** Full explanation shown on hover/focus tooltip (never as a sentence inside the tile) */
   tooltip?: string;
-  icon: IconName;
+  /** Kept optional for compatibility; KPI cards intentionally omit repetitive tinted icon squares */
+  icon?: IconName;
+  /** Emphasize primary KPI tile in asymmetric grids */
+  prominent?: boolean;
   /** Circular radial progress donut on the right side of the headline row */
   donutProgress?: KpiDonutProgressConfig;
   /** Vertical tick bar for goal/pacing metrics (dashboard-design target tile pattern) */
@@ -57,19 +60,6 @@ export interface KpiCardProps {
   selected?: boolean;
   onClick?: () => void;
 }
-
-const ICON_TONE_CLASS: Record<KpiTone, string> = {
-  neutral:
-    'bg-slate-100/90 text-slate-600 ring-slate-200/80 dark:bg-slate-800/90 dark:text-slate-300 dark:ring-slate-700',
-  accent:
-    'bg-blue-50 text-blue-700 ring-blue-200/70 dark:bg-blue-500/15 dark:text-blue-300 dark:ring-blue-400/25',
-  positive:
-    'bg-emerald-50 text-emerald-700 ring-emerald-200/70 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-400/25',
-  warning:
-    'bg-amber-50 text-amber-800 ring-amber-200/80 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-400/25',
-  danger:
-    'bg-rose-50 text-rose-700 ring-rose-200/80 dark:bg-rose-500/15 dark:text-rose-300 dark:ring-rose-400/25'
-};
 
 const PILL_TONE_CLASS: Record<KpiTone, string> = {
   neutral: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-200',
@@ -96,13 +86,12 @@ const DONUT_STROKE_CLASS: Record<KpiTone, string> = {
 };
 
 /**
- * Calm, wordless KPI Tile built on dashboard-design principles:
- * - Monochrome/quiet by default; warm hue only on genuine attention states
+ * Calm, wordless KPI Tile built on dashboard-design & anti-ai-slop-qc principles:
+ * - No repetitive tinted icon squares on every tile; typography and data lead
+ * - Supports `prominent` mode to establish visual hierarchy for the primary metric
  * - Headline tabular number + optional target suffix on the same baseline
  * - Optional circular donut progress ring or sparkline
- * - Wordless compact facts + tooltip for explanations (zero sentences)
  * - Uniform bottom visual rail (24-tick target bar, 3px share bar, or CategoryBar)
- * - Soft tinted fill selection state with aria-pressed for interactive filter tiles
  */
 export function KpiCard({
   label,
@@ -112,7 +101,7 @@ export function KpiCard({
   statusLabel,
   tone = 'neutral',
   tooltip,
-  icon,
+  prominent = false,
   donutProgress,
   tickBar,
   shareBar,
@@ -147,31 +136,41 @@ export function KpiCard({
   const donutOffset = donutCircumference * (1 - donutPct / 100);
 
   const inner = (
-    <div className="flex h-full min-h-[136px] flex-col justify-between gap-2.5 p-4 text-left">
-      {/* Top row: Label + quiet icon square */}
+    <div className="flex h-full min-h-[132px] flex-col justify-between gap-2.5 p-4 text-left">
+      {/* Top row: Label + optional semantic status pill */}
       <div className="flex items-center justify-between gap-2">
         <span
           className={cx(
-            'truncate text-[12.5px] font-medium',
-            selected ? 'text-slate-950 dark:text-white' : 'text-slate-600 dark:text-slate-300'
+            'truncate font-medium',
+            prominent ? 'text-[13px]' : 'text-[12.5px]',
+            selected || prominent
+              ? 'text-slate-900 dark:text-white'
+              : 'text-slate-600 dark:text-slate-300'
           )}
         >
           {label}
         </span>
-        <span
-          className={cx(
-            'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg ring-1 ring-inset',
-            ICON_TONE_CLASS[tone]
-          )}
-        >
-          <Icon name={icon} size={15} />
-        </span>
+        {statusLabel ? (
+          <span
+            className={cx(
+              'tabular-nums inline-flex shrink-0 items-center rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold',
+              PILL_TONE_CLASS[tone]
+            )}
+          >
+            {statusLabel}
+          </span>
+        ) : null}
       </div>
 
       {/* Middle row: Big tabular headline + same-baseline target suffix + optional donut progress or sparkline */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-baseline gap-1.5">
-          <span className="tabular-nums text-[28px] font-semibold leading-none tracking-[-0.03em] text-slate-950 dark:text-white">
+          <span
+            className={cx(
+              'tabular-nums font-semibold leading-none tracking-[-0.03em] text-slate-950 dark:text-white',
+              prominent ? 'text-[32px]' : 'text-[26px]'
+            )}
+          >
             {formatted}
           </span>
           {targetSuffix ? (
@@ -208,29 +207,19 @@ export function KpiCard({
             </span>
           </div>
         ) : sparkline && sparkline.length > 1 ? (
-          <div className="w-20 shrink-0">
+          <div className="w-24 shrink-0">
             <Sparkline values={sparkline} color={sparklineColor} height={28} />
           </div>
         ) : null}
       </div>
 
-      {/* Bottom section: Wordless baseline + status pill + uniform visual rail */}
+      {/* Bottom section: Wordless baseline + uniform visual rail */}
       <div className="space-y-2">
-        {baseline || statusLabel ? (
+        {baseline ? (
           <div className="flex items-center justify-between gap-2">
             <span className="tabular-nums truncate text-[11.5px] text-slate-600 dark:text-slate-300">
-              {baseline ?? ''}
+              {baseline}
             </span>
-            {statusLabel ? (
-              <span
-                className={cx(
-                  'tabular-nums inline-flex shrink-0 items-center rounded-md px-1.5 py-0.5 text-[10.5px] font-semibold',
-                  PILL_TONE_CLASS[tone]
-                )}
-              >
-                {statusLabel}
-              </span>
-            ) : null}
           </div>
         ) : null}
 
@@ -278,7 +267,9 @@ export function KpiCard({
     'h-full w-full rounded-xl border transition-all duration-150',
     selected
       ? 'border-blue-600/40 bg-blue-600/[0.045] ring-1 ring-inset ring-blue-600/20 dark:border-blue-400/40 dark:bg-blue-500/10 dark:ring-blue-400/25'
-      : 'border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900'
+      : prominent
+        ? 'border-slate-300/90 bg-white shadow-2xs dark:border-slate-700 dark:bg-slate-900'
+        : 'border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900'
   );
 
   if (onClick) {

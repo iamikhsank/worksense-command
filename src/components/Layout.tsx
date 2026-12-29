@@ -352,7 +352,7 @@ export function Layout({
         {/* Section 1: OPERATIONS */}
         <div>
           {!collapsed ? (
-            <p className="mb-1.5 px-3 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <p className="mb-1.5 px-3 text-[11px] font-medium text-slate-500 dark:text-slate-400">
               Operations
             </p>
           ) : null}
@@ -366,7 +366,7 @@ export function Layout({
           {collapsed ? (
             <div className="mx-auto my-2 w-8 border-t border-slate-200 dark:border-slate-800" />
           ) : (
-            <p className="mb-1.5 px-3 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <p className="mb-1.5 px-3 text-[11px] font-medium text-slate-500 dark:text-slate-400">
               Intelligence
             </p>
           )}
@@ -380,7 +380,7 @@ export function Layout({
           {collapsed ? (
             <div className="mx-auto my-2 w-8 border-t border-slate-200 dark:border-slate-800" />
           ) : (
-            <p className="mb-1.5 px-3 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <p className="mb-1.5 px-3 text-[11px] font-medium text-slate-500 dark:text-slate-400">
               Governance
             </p>
           )}
@@ -394,7 +394,7 @@ export function Layout({
           {collapsed ? (
             <div className="mx-auto my-2 w-8 border-t border-slate-200 dark:border-slate-800" />
           ) : (
-            <p className="mb-1.5 px-3 text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            <p className="mb-1.5 px-3 text-[11px] font-medium text-slate-500 dark:text-slate-400">
               Kanal &amp; Sosmed
             </p>
           )}
@@ -529,7 +529,7 @@ export function Layout({
           className="fixed inset-0 z-40 flex lg:hidden"
         >
           <div
-            className="fixed inset-0 bg-slate-950/55 backdrop-blur-[2px]"
+            className="fixed inset-0 bg-slate-950/55"
             onClick={() => setMobileDrawerOpen(false)}
           />
           <div className="relative z-10 flex h-full w-[280px] max-w-[84vw] flex-col bg-white shadow-2xl dark:bg-[#0C111D]">

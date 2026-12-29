@@ -394,7 +394,7 @@ export function RosterPage({
                   Slot terproteksi
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-3 w-0.5 bg-indigo-600" />
+                  <span className="h-3 w-0.5 bg-blue-600" />
                   Garis Saat Ini ({nowWibClockLabel})
                 </span>
               </div>
@@ -466,10 +466,10 @@ export function RosterPage({
                         {nowInsideRange ? (
                           <div
                             style={{ left: `${nowPercent}%` }}
-                            className="pointer-events-none absolute -bottom-3 -top-3 z-10 w-0.5 bg-indigo-600/80 dark:bg-indigo-400/85"
+                            className="pointer-events-none absolute -bottom-3 -top-3 z-10 w-0.5 bg-blue-600/85 dark:bg-blue-400/85"
                           >
                             {rowIdx === 0 ? (
-                              <span className="absolute -top-4 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-indigo-700 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-white shadow-xs">
+                              <span className="absolute -top-4 left-1/2 -translate-x-1/2 whitespace-nowrap rounded bg-blue-700 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-white shadow-xs">
                                 {nowWibClockLabel}
                               </span>
                             ) : null}
