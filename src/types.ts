@@ -49,6 +49,8 @@ export interface BuilderQueueRow {
   staging_url: string;
   spec_path: string;
   notes: string;
+  updated_at_wib?: string;
+  updated_by?: string;
 }
 
 export interface AgentRosterRow {

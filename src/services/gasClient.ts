@@ -397,7 +397,9 @@ export const gasClient = {
       retry_count: 0,
       staging_url: payload.staging_url.trim() || '-',
       spec_path: payload.spec_path.trim() || `03_ACTIVE_PROJECTS/${queueId}/00_brief.md`,
-      notes: finalNotes
+      notes: finalNotes,
+      updated_at_wib: createdAtWib,
+      updated_by: 'OWNER_WEB'
     };
     store.queue = [...store.queue, row];
     return {
@@ -630,7 +632,9 @@ export const gasClient = {
         const prevNotes = store.queue[qIdx].notes;
         syncedQueueRow = {
           ...store.queue[qIdx],
-          notes: prevNotes && prevNotes !== '-' ? `${prevNotes} | ${tag}` : tag
+          notes: prevNotes && prevNotes !== '-' ? `${prevNotes} | ${tag}` : tag,
+          updated_at_wib: now,
+          updated_by: 'OWNER_WEB'
         };
         store.queue = store.queue.map((item, i) => (i === qIdx ? syncedQueueRow! : item));
       }

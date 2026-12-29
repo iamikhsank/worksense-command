@@ -184,3 +184,87 @@ export function parseWibTimestamp(value: unknown): number {
   const parsed = Date.parse(text);
   return Number.isFinite(parsed) ? parsed : 0;
 }
+
+export function normalizeWibLabel(value: unknown): string {
+  const text = safeText(value, '').replace(/\s*WIB\s*$/i, '').trim();
+  if (!text) return '-';
+  const m = text.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{1,2}):(\d{2})/);
+  if (m) {
+    const hh = String(Number(m[2])).padStart(2, '0');
+    return `${m[1]} ${hh}:${m[3]}`;
+  }
+  return text;
+}
+
+export interface QueueAuditMeta {
+  updatedAtWib: string;
+  updatedMs: number;
+  updatedBy: string;
+  createdAtWib: string;
+  createdMs: number;
+  hasDistinctUpdate: boolean;
+}
+
+const NOTE_TAG_TS_RE =
+  /\[([A-Z0-9_]+)\s+(\d{4}-\d{2}-\d{2})\s+(\d{1,2}):(\d{2})(?:\s*WIB)?(?:\s+by\s+([^\]]+?)|\s*->\s*([^\]]+?))?\]/g;
+
+export function resolveQueueAudit(row: {
+  created_at_wib?: string;
+  owner_pod?: string;
+  notes?: string;
+  updated_at_wib?: string;
+  updated_by?: string;
+}): QueueAuditMeta {
+  const createdMs = parseWibTimestamp(row.created_at_wib);
+  const createdAtWib = normalizeWibLabel(row.created_at_wib);
+
+  let updatedMs = createdMs;
+  let updatedAtWib = createdAtWib;
+  let updatedBy = safeText(row.updated_by, '') || safeText(row.owner_pod, 'SYSTEM');
+
+  // Primary source: authoritative sheet column updated_at_wib (Opsi B)
+  const colMs = parseWibTimestamp(row.updated_at_wib);
+  if (colMs > 0) {
+    updatedMs = colMs;
+    updatedAtWib = normalizeWibLabel(row.updated_at_wib);
+  }
+
+  // Fallback / enrichment: inspect timestamped tags inside notes if newer or updated_at_wib empty
+  const notesText = safeText(row.notes, '');
+  if (notesText && notesText !== '-') {
+    NOTE_TAG_TS_RE.lastIndex = 0;
+    let m: RegExpExecArray | null;
+    while ((m = NOTE_TAG_TS_RE.exec(notesText)) !== null) {
+      const tag = m[1];
+      const ymd = m[2];
+      const hh = String(Number(m[3])).padStart(2, '0');
+      const mm = m[4];
+      const candLabel = `${ymd} ${hh}:${mm}`;
+      const candMs = parseWibTimestamp(candLabel);
+      if (candMs > updatedMs) {
+        updatedMs = candMs;
+        updatedAtWib = candLabel;
+        if (!safeText(row.updated_by, '') || colMs < candMs) {
+          if (m[5]) {
+            updatedBy = m[5].trim();
+          } else if (tag === 'OWNER_NOTE') {
+            updatedBy = 'OWNER_WEB';
+          } else if (m[6]) {
+            updatedBy = m[6].trim();
+          } else {
+            updatedBy = tag;
+          }
+        }
+      }
+    }
+  }
+
+  return {
+    updatedAtWib,
+    updatedMs,
+    updatedBy,
+    createdAtWib,
+    createdMs,
+    hasDistinctUpdate: updatedMs > createdMs
+  };
+}

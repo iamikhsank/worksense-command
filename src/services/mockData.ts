@@ -31,7 +31,9 @@ export function createDemoBootstrapData(role: 'admin' | 'viewer' = 'admin'): Ops
         retry_count: 0,
         staging_url: 'https://github.com/iamikhsank',
         spec_path: '03_ACTIVE_PROJECTS/TEST-CLOUD-001/SYNC_HANDOFF.md',
-        notes: 'DATA DEMO: Contoh item cloud yang sudah diarsipkan.'
+        notes: 'DATA DEMO: Contoh item cloud yang sudah diarsipkan.',
+        updated_at_wib: '2026-12-27 09:15',
+        updated_by: 'F05-FORGE'
       },
       {
         queue_id: 'TEST-LOCAL-001',
@@ -45,7 +47,9 @@ export function createDemoBootstrapData(role: 'admin' | 'viewer' = 'admin'): Ops
         retry_count: 0,
         staging_url: '-',
         spec_path: '02_BUILDER_QUEUE/queue_pitchdeck/sample_deck.json',
-        notes: 'DATA DEMO: Contoh item pywin32 yang memicu notifikasi Local Build Window.'
+        notes: 'DATA DEMO: Contoh item pywin32 yang memicu notifikasi Local Build Window.',
+        updated_at_wib: '2026-12-27 09:15',
+        updated_by: 'F03-SIGNAL'
       },
       {
         queue_id: 'PRJ-20261227-01',
@@ -59,7 +63,9 @@ export function createDemoBootstrapData(role: 'admin' | 'viewer' = 'admin'): Ops
         retry_count: 0,
         staging_url: 'https://script.google.com/macros/s/DEMO_DEPLOYMENT_ID/dev',
         spec_path: '03_ACTIVE_PROJECTS/PRJ-20261227-01/SYNC_HANDOFF.md',
-        notes: 'DATA DEMO: WorkSense Command V4 dengan Signals Radar, Owner Directives, dan kontrol penuh.'
+        notes: 'DATA DEMO: WorkSense Command V4 dengan Signals Radar, Owner Directives, dan kontrol penuh.',
+        updated_at_wib: '2026-12-29 22:17',
+        updated_by: 'F01-COMMAND.AGY'
       }
     ],
     roster: [

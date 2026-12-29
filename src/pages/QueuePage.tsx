@@ -47,6 +47,7 @@ import {
   hasBriefReadyTag,
   hasFixRequiredTag,
   parseWibTimestamp,
+  resolveQueueAudit,
   safeNumber,
   safeText,
   safeUrl
@@ -92,6 +93,7 @@ export function QueuePage({
   const [statusFilter, setStatusFilter] = useState(initialStatusFilter);
   const [podFilter, setPodFilter] = useState(initialPodFilter);
   const [execFilter, setExecFilter] = useState('');
+  const [sortBy, setSortBy] = useState<'updated' | 'created'>('updated');
   const [page, setPage] = useState(1);
   const [createOpen, setCreateOpen] = useState(false);
   const [form, setForm] = useState<CreateQueuePayload>(DEFAULT_FORM);
@@ -140,18 +142,29 @@ export function QueuePage({
           row.owner_pod,
           row.target_builder,
           row.spec_path,
-          row.notes
+          row.notes,
+          row.updated_by
         ]
           .join(' ')
           .toLowerCase();
         return haystack.includes(q);
       })
-      .sort(
-        (a, b) =>
+      .sort((a, b) => {
+        if (sortBy === 'updated') {
+          const ua = resolveQueueAudit(a);
+          const ub = resolveQueueAudit(b);
+          return (
+            ub.updatedMs - ua.updatedMs ||
+            ub.createdMs - ua.createdMs ||
+            safeText(b.queue_id, '').localeCompare(safeText(a.queue_id, ''))
+          );
+        }
+        return (
           parseWibTimestamp(b.created_at_wib) - parseWibTimestamp(a.created_at_wib) ||
           safeText(b.queue_id, '').localeCompare(safeText(a.queue_id, ''))
-      );
-  }, [queue, search, statusFilter, podFilter, execFilter]);
+        );
+      });
+  }, [queue, search, statusFilter, podFilter, execFilter, sortBy]);
 
   const paginated = useMemo(() => paginateRows(filtered, page, 10), [filtered, page]);
   const hasActiveFilters = Boolean(search || statusFilter || podFilter || execFilter);
@@ -166,20 +179,25 @@ export function QueuePage({
 
   const handleExport = () => {
     const csv = exportQueueToCsv(
-      filtered.map((r) => ({
-        queue_id: r.queue_id,
-        created_at_wib: r.created_at_wib,
-        project_name: r.project_name,
-        owner_pod: r.owner_pod,
-        target_builder: r.target_builder,
-        exec_target: r.exec_target,
-        status: r.status,
-        est_minutes: r.est_minutes,
-        retry_count: r.retry_count,
-        staging_url: r.staging_url,
-        spec_path: r.spec_path,
-        notes: r.notes
-      }))
+      filtered.map((r) => {
+        const audit = resolveQueueAudit(r);
+        return {
+          queue_id: r.queue_id,
+          created_at_wib: r.created_at_wib,
+          updated_at_wib: audit.updatedAtWib,
+          updated_by: audit.updatedBy,
+          project_name: r.project_name,
+          owner_pod: r.owner_pod,
+          target_builder: r.target_builder,
+          exec_target: r.exec_target,
+          status: r.status,
+          est_minutes: r.est_minutes,
+          retry_count: r.retry_count,
+          staging_url: r.staging_url,
+          spec_path: r.spec_path,
+          notes: r.notes
+        };
+      })
     );
     if (!csv) return;
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -357,11 +375,28 @@ export function QueuePage({
           icon="queue"
           iconTone="slate"
           title="Daftar Antrean BUILDER_QUEUE"
-          subtitle="Menampilkan seluruh 12 kolom sheet (termasuk estimasi menit & target builder) dengan kontrol status penuh."
+          subtitle="Menampilkan 14 kolom sheet (termasuk audit updated_at_wib & updated_by) dengan urutan otomatis aktivitas terbaru."
           action={
-            <Badge variant="neutral" className="tabular-nums">
-              {filtered.length} item
-            </Badge>
+            <div className="flex items-center gap-2">
+              <Select
+                value={sortBy}
+                onValueChange={(val) => {
+                  setSortBy(val === 'created' ? 'created' : 'updated');
+                  setPage(1);
+                }}
+              >
+                <SelectTrigger aria-label="Urutkan antrean" className="w-[158px]">
+                  <SelectValue placeholder="Urutkan" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="updated">Terbaru Diubah</SelectItem>
+                  <SelectItem value="created">Terbaru Dibuat</SelectItem>
+                </SelectContent>
+              </Select>
+              <Badge variant="neutral" className="tabular-nums">
+                {filtered.length} item
+              </Badge>
+            </div>
           }
         />
 
@@ -375,7 +410,7 @@ export function QueuePage({
                 setSearch(e.target.value);
                 setPage(1);
               }}
-              placeholder="Cari ID, nama proyek, builder, spec, atau catatan..."
+              placeholder="Cari ID, nama proyek, builder, spec, catatan, atau pengubah..."
             />
           </div>
 
@@ -463,7 +498,7 @@ export function QueuePage({
                 <Table>
                   <TableHead>
                     <TableRow>
-                      <TableHeaderCell>ID &amp; Waktu WIB</TableHeaderCell>
+                      <TableHeaderCell>ID &amp; Aktivitas WIB</TableHeaderCell>
                       <TableHeaderCell>Proyek &amp; Target Builder</TableHeaderCell>
                       <TableHeaderCell>Pod &amp; Jalur</TableHeaderCell>
                       <TableHeaderCell>Est / Retry</TableHeaderCell>
@@ -475,14 +510,26 @@ export function QueuePage({
                     {paginated.items.map((row) => {
                       const stagingHref = safeUrl(row.staging_url);
                       const busy = updatingId === row.queue_id;
+                      const audit = resolveQueueAudit(row);
                       return (
                         <TableRow key={row.queue_id}>
-                          <TableCell>
+                          <TableCell className="min-w-[175px]">
                             <div className="font-mono text-xs font-semibold text-slate-900 dark:text-white">
                               {row.queue_id}
                             </div>
-                            <div className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">
-                              {safeText(row.created_at_wib)} WIB
+                            <div
+                              className={
+                                audit.hasDistinctUpdate
+                                  ? 'mt-0.5 text-[11px] font-medium tabular-nums text-blue-700 dark:text-blue-400'
+                                  : 'mt-0.5 text-[11px] tabular-nums text-slate-600 dark:text-slate-300'
+                              }
+                            >
+                              Diubah {audit.updatedAtWib} WIB
+                            </div>
+                            <div className="mt-0.5 text-[10.5px] tabular-nums text-slate-500 dark:text-slate-400">
+                              {audit.hasDistinctUpdate
+                                ? `${audit.updatedBy} | Dibuat ${audit.createdAtWib}`
+                                : `Dibuat ${audit.createdAtWib} WIB`}
                             </div>
                           </TableCell>
                           <TableCell className="max-w-[290px]">
@@ -580,6 +627,7 @@ export function QueuePage({
               {paginated.items.map((row) => {
                 const stagingHref = safeUrl(row.staging_url);
                 const busy = updatingId === row.queue_id;
+                const audit = resolveQueueAudit(row);
                 return (
                   <div
                     key={`m-${row.queue_id}`}
@@ -590,8 +638,19 @@ export function QueuePage({
                         <span className="font-mono text-xs font-semibold text-slate-900 dark:text-white">
                           {row.queue_id}
                         </span>
-                        <p className="text-[11px] text-slate-600 dark:text-slate-300">
-                          {safeText(row.created_at_wib)} WIB
+                        <p
+                          className={
+                            audit.hasDistinctUpdate
+                              ? 'text-[11px] font-medium tabular-nums text-blue-700 dark:text-blue-400'
+                              : 'text-[11px] tabular-nums text-slate-600 dark:text-slate-300'
+                          }
+                        >
+                          Diubah {audit.updatedAtWib} WIB
+                        </p>
+                        <p className="text-[10.5px] tabular-nums text-slate-500 dark:text-slate-400">
+                          {audit.hasDistinctUpdate
+                            ? `${audit.updatedBy} | Dibuat ${audit.createdAtWib}`
+                            : `Dibuat ${audit.createdAtWib} WIB`}
                         </p>
                       </div>
                       <StatusBadge value={row.status} compact />
@@ -820,7 +879,7 @@ export function QueuePage({
                   {safeText(selectedItem.project_name)}
                 </h3>
                 <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
-                  Dibuat {safeText(selectedItem.created_at_wib)} WIB &middot; {selectedItem.owner_pod}
+                  Diubah {resolveQueueAudit(selectedItem).updatedAtWib} WIB ({resolveQueueAudit(selectedItem).updatedBy}) &middot; Dibuat {resolveQueueAudit(selectedItem).createdAtWib} WIB
                 </p>
               </div>
               <button
@@ -834,8 +893,20 @@ export function QueuePage({
             </div>
 
             <div className="thin-scroll flex-1 space-y-4 overflow-y-auto overscroll-contain p-5">
-              {/* 12/12 Metadata Grid */}
+              {/* 14/14 Metadata Grid */}
               <div className="grid grid-cols-2 gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 text-xs dark:border-slate-800 dark:bg-slate-900/60">
+                <div>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">Terakhir Diubah</span>
+                  <p className="mt-0.5 tabular-nums font-semibold text-blue-700 dark:text-blue-400">
+                    {resolveQueueAudit(selectedItem).updatedAtWib} WIB
+                  </p>
+                </div>
+                <div>
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">Diubah Oleh</span>
+                  <p className="mt-0.5 truncate font-semibold text-slate-900 dark:text-white">
+                    {resolveQueueAudit(selectedItem).updatedBy}
+                  </p>
+                </div>
                 <div>
                   <span className="text-[11px] text-slate-500 dark:text-slate-400">Owner Pod</span>
                   <p className="mt-0.5 font-semibold text-slate-900 dark:text-white">
