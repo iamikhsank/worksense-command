@@ -92,6 +92,7 @@ export function Layout({
 }: LayoutProps) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
 
   useBodyScrollLock(mobileDrawerOpen);
 
@@ -545,11 +546,11 @@ export function Layout({
           sidebarCollapsed ? 'lg:pl-[72px]' : 'lg:pl-[256px]'
         )}
       >
-        {/* Sticky Topbar (Req 5: z-30, clean left meta + uniform right cluster) */}
-        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-sm dark:border-slate-800 dark:bg-[#0C111D]/95">
+        {/* Sticky Topbar (Req 5: z-30, clean mobile header with show/hide tools toggle) */}
+        <header className="sticky top-0 z-30 border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0C111D]">
           <div className="flex min-h-[64px] items-center justify-between gap-2 px-3 py-2 sm:px-6">
-            {/* Left cluster: Mobile Menu + Active Section Title + Live Sync & Role */}
-            <div className="flex min-w-0 items-center gap-2.5">
+            {/* Left cluster: Mobile Menu + Active Section Title + Single-Line Subtitle */}
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
               <button
                 type="button"
                 aria-label="Buka menu navigasi"
@@ -558,45 +559,88 @@ export function Layout({
               >
                 <Icon name="menu" size={18} />
               </button>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
                   <h1 className="truncate text-sm font-semibold tracking-tight text-slate-950 sm:text-[15px] dark:text-white">
                     {activeNav.label}
                   </h1>
                   {isDemoData ? (
-                    <Badge variant="warning" className="text-[10px]">
+                    <Badge variant="warning" className="hidden shrink-0 text-[10px] sm:inline-flex">
                       DATA DEMO
                     </Badge>
                   ) : null}
                 </div>
-                <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px] text-slate-600 dark:text-slate-300">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span
-                      className={cx(
-                        'h-1.5 w-1.5 rounded-full',
-                        isLoading ? 'bg-amber-500' : 'bg-emerald-500'
-                      )}
-                    />
-                    <span>{syncedAtWib ? `Sinkron ${syncedAtWib} WIB` : 'Menghubungkan...'}</span>
+                <div className="mt-0.5 flex min-w-0 items-center gap-1.5 overflow-hidden text-[11px] text-slate-600 dark:text-slate-300">
+                  <span
+                    aria-hidden="true"
+                    className={cx(
+                      'h-1.5 w-1.5 shrink-0 rounded-full',
+                      isLoading ? 'bg-amber-500' : 'bg-emerald-500'
+                    )}
+                  />
+                  <span className="truncate">
+                    {syncedAtWib ? `Sinkron ${syncedAtWib} WIB` : 'Menghubungkan...'}
                   </span>
-                  <span aria-hidden="true" className="text-slate-400">
-                    &middot;
+                  <span aria-hidden="true" className="shrink-0 text-slate-400">
+                    |
                   </span>
-                  <span className="font-medium text-slate-700 dark:text-slate-200">
+                  <span className="shrink-0 font-medium text-slate-700 dark:text-slate-200">
                     {isAdmin ? 'Admin' : 'Viewer'}
                   </span>
                 </div>
               </div>
             </div>
 
-            {/* Right cluster (Req 5): uniform h-9 desktop / min-h-[44px] mobile, rounded-lg */}
-            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            {/* Mobile right toggle: Show / Hide extra topbar controls */}
+            <button
+              type="button"
+              onClick={() => setMobileToolsOpen((prev) => !prev)}
+              aria-label={
+                mobileToolsOpen
+                  ? 'Sembunyikan fitur topbar'
+                  : 'Tampilkan fitur topbar (mode malam, cari, filter, segarkan)'
+              }
+              aria-expanded={mobileToolsOpen}
+              className={cx(
+                'relative inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-lg border transition sm:hidden',
+                mobileToolsOpen || activeFilterCount > 0
+                  ? 'border-blue-600 bg-blue-50 text-blue-800 dark:border-blue-500 dark:bg-blue-950/60 dark:text-blue-200'
+                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
+              )}
+            >
+              <svg
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+                className={cx(
+                  'transition-transform duration-150',
+                  mobileToolsOpen ? 'rotate-180' : 'rotate-0'
+                )}
+              >
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+              {activeFilterCount > 0 ? (
+                <span
+                  aria-hidden="true"
+                  className="absolute right-2 top-2 h-2 w-2 rounded-full bg-blue-600"
+                />
+              ) : null}
+            </button>
+
+            {/* Desktop right cluster: uniform h-9, rounded-lg */}
+            <div className="hidden shrink-0 items-center gap-2 sm:flex">
               {isAdmin ? (
                 <button
                   type="button"
                   onClick={onOpenOwnerNote}
                   aria-label="Tambah catatan instruksi agent"
-                  className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-lg bg-blue-700 px-3 text-xs font-semibold text-white transition hover:bg-blue-800 sm:h-9 sm:min-h-0 dark:bg-blue-600 dark:hover:bg-blue-500"
+                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-blue-700 px-3 text-xs font-semibold text-white transition hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500"
                 >
                   <Icon name="plus" size={15} />
                   <span className="hidden md:inline">Catatan Agent</span>
@@ -607,10 +651,10 @@ export function Layout({
                 type="button"
                 onClick={onQuickSearch}
                 aria-label="Cari cepat (Ctrl+K)"
-                className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 sm:h-9 sm:min-h-0 sm:px-3 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
               >
                 <Icon name="search" size={15} />
-                <span className="hidden sm:inline">Cari</span>
+                <span>Cari</span>
                 <kbd className="hidden rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] text-slate-600 lg:inline dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
                   Ctrl+K
                 </kbd>
@@ -622,14 +666,14 @@ export function Layout({
                 aria-label="Filter global"
                 aria-expanded={filterPaneOpen}
                 className={cx(
-                  'inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium transition sm:h-9 sm:min-h-0 sm:px-3',
+                  'inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition',
                   filterPaneOpen || activeFilterCount > 0
                     ? 'border-blue-600 bg-blue-50 text-blue-800 dark:border-blue-500 dark:bg-blue-950/60 dark:text-blue-200'
                     : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800'
                 )}
               >
                 <Icon name="filter" size={15} />
-                <span className="hidden sm:inline">Filter</span>
+                <span>Filter</span>
                 {activeFilterCount > 0 ? (
                   <span className="tabular-nums inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-blue-700 px-1 text-[10px] font-semibold text-white">
                     {activeFilterCount}
@@ -639,7 +683,7 @@ export function Layout({
 
               <span
                 aria-hidden="true"
-                className="mx-0.5 hidden h-5 w-px bg-slate-200 sm:inline-block dark:bg-slate-700"
+                className="mx-0.5 inline-block h-5 w-px bg-slate-200 dark:bg-slate-700"
               />
 
               <Tooltip side="bottom" content={theme === 'dark' ? 'Mode Terang' : 'Mode Gelap'}>
@@ -647,7 +691,7 @@ export function Layout({
                   type="button"
                   onClick={onToggleTheme}
                   aria-label={theme === 'dark' ? 'Aktifkan mode terang' : 'Aktifkan mode gelap'}
-                  className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 sm:h-9 sm:w-9 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                  className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                 >
                   <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={16} />
                 </button>
@@ -659,7 +703,7 @@ export function Layout({
                   onClick={onRefresh}
                   disabled={isLoading}
                   aria-label="Segarkan data"
-                  className="inline-flex h-11 w-11 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 sm:h-9 sm:w-9 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                  className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                 >
                   <Icon
                     name="refresh"
@@ -670,6 +714,94 @@ export function Layout({
               </Tooltip>
             </div>
           </div>
+
+          {/* Collapsible Mobile Tools Bar (Show/Hide) */}
+          {mobileToolsOpen ? (
+            <div className="border-t border-slate-200 bg-slate-50 px-3 py-3 sm:hidden dark:border-slate-800 dark:bg-slate-900">
+              {isDemoData || syncedAtWib ? (
+                <div className="mb-2.5 flex items-center justify-between gap-2 text-[11px] text-slate-600 dark:text-slate-300">
+                  <span className="truncate">
+                    {syncedAtWib ? `Sinkron ${syncedAtWib} WIB` : 'Menghubungkan...'}
+                  </span>
+                  {isDemoData ? (
+                    <Badge variant="warning" className="shrink-0 text-[10px]">
+                      DATA DEMO
+                    </Badge>
+                  ) : null}
+                </div>
+              ) : null}
+              <div className="grid grid-cols-2 gap-2">
+                {isAdmin ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileToolsOpen(false);
+                      onOpenOwnerNote();
+                    }}
+                    className="col-span-2 inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-blue-700 px-3 text-xs font-semibold text-white transition hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500"
+                  >
+                    <Icon name="plus" size={15} />
+                    Catatan Agent
+                  </button>
+                ) : null}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileToolsOpen(false);
+                    onQuickSearch();
+                  }}
+                  className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+                >
+                  <Icon name="search" size={15} />
+                  Cari
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onToggleFilterPane}
+                  aria-expanded={filterPaneOpen}
+                  className={cx(
+                    'inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-3 text-xs font-medium transition',
+                    filterPaneOpen || activeFilterCount > 0
+                      ? 'border-blue-600 bg-blue-50 text-blue-800 dark:border-blue-500 dark:bg-blue-950/60 dark:text-blue-200'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200'
+                  )}
+                >
+                  <Icon name="filter" size={15} />
+                  <span>Filter</span>
+                  {activeFilterCount > 0 ? (
+                    <span className="tabular-nums inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-blue-700 px-1 text-[10px] font-semibold text-white">
+                      {activeFilterCount}
+                    </span>
+                  ) : null}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onToggleTheme}
+                  className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+                >
+                  <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={15} />
+                  {theme === 'dark' ? 'Mode Terang' : 'Mode Malam'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onRefresh}
+                  disabled={isLoading}
+                  className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+                >
+                  <Icon
+                    name="refresh"
+                    size={15}
+                    className={isLoading ? 'animate-spin' : undefined}
+                  />
+                  Segarkan
+                </button>
+              </div>
+            </div>
+          ) : null}
 
           {/* Collapsible Global Filter Bar */}
           {filterPaneOpen ? (
@@ -777,7 +909,7 @@ export function Layout({
         {/* Mobile Bottom Navigation Bar (6 compact items, >= 44px touch targets) */}
         <nav
           aria-label="Navigasi cepat mobile"
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur-sm lg:hidden dark:border-slate-800 dark:bg-[#0C111D]/95"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white lg:hidden dark:border-slate-800 dark:bg-[#0C111D]"
         >
           <div className="grid grid-cols-7 gap-0.5 px-1 py-1">
             {navItems.map((item) => {
