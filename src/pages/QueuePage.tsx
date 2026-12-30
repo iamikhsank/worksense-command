@@ -577,7 +577,7 @@ export function QueuePage({
                       const audit = resolveQueueAudit(row);
                       return (
                         <TableRow key={row.queue_id}>
-                          <TableCell className="min-w-[175px]">
+                          <TableCell className="min-w-[185px] whitespace-nowrap align-middle">
                             <div className="font-mono text-xs font-semibold text-slate-900 dark:text-white">
                               {row.queue_id}
                             </div>
@@ -596,7 +596,7 @@ export function QueuePage({
                                 : `Dibuat ${audit.createdAtWib} WIB`}
                             </div>
                           </TableCell>
-                          <TableCell className="max-w-[290px]">
+                          <TableCell className="max-w-[280px] align-middle">
                             <div className="truncate font-semibold text-slate-900 dark:text-white">
                               {safeText(row.project_name)}
                             </div>
@@ -616,7 +616,7 @@ export function QueuePage({
                               ) : null}
                             </div>
                           </TableCell>
-                          <TableCell>
+                          <TableCell className="whitespace-nowrap align-middle">
                             <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">
                               {safeText(row.owner_pod)}
                             </div>
@@ -624,7 +624,7 @@ export function QueuePage({
                               <StatusBadge value={row.exec_target} compact dot={false} />
                             </div>
                           </TableCell>
-                          <TableCell className="tabular-nums">
+                          <TableCell className="whitespace-nowrap align-middle tabular-nums">
                             <div className="text-xs font-medium text-slate-800 dark:text-slate-100">
                               {safeNumber(row.est_minutes)} mnt
                             </div>
@@ -632,7 +632,7 @@ export function QueuePage({
                               Retry: {safeNumber(row.retry_count)}/2
                             </div>
                           </TableCell>
-                          <TableCell>
+                          <TableCell className="w-[186px] whitespace-nowrap align-middle">
                             {isAdmin ? (
                               <select
                                 aria-label={`Ubah status ${row.queue_id}`}
@@ -644,7 +644,7 @@ export function QueuePage({
                                     e.target.value as QueueStatus
                                   )
                                 }
-                                className="h-8 cursor-pointer rounded-lg border border-slate-200 bg-white px-2 text-xs font-medium text-slate-900 focus:border-blue-500 focus:outline-none disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                                className="h-8 w-[172px] cursor-pointer rounded-lg border border-slate-200 bg-white px-2 text-xs font-medium text-slate-900 focus:border-blue-500 focus:outline-none disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                               >
                                 {QUEUE_STATUS_OPTIONS.map((st) => (
                                   <option key={st} value={st}>
@@ -656,13 +656,42 @@ export function QueuePage({
                               <StatusBadge value={row.status} />
                             )}
                           </TableCell>
-                          <TableCell className="text-right">
-                            <div className="inline-flex items-center justify-end gap-1.5">
+                          <TableCell className="w-[176px] whitespace-nowrap align-middle text-right">
+                            <div className="ml-auto flex w-[148px] flex-col gap-1.5">
+                              <div className="grid grid-cols-[80px_62px] items-center gap-1.5">
+                                {stagingHref ? (
+                                  <a
+                                    href={stagingHref}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex h-8 w-full cursor-pointer items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-medium text-blue-700 transition hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-900 dark:text-blue-300 dark:hover:bg-slate-800"
+                                  >
+                                    Staging
+                                    <Icon name="externalLink" size={12} />
+                                  </a>
+                                ) : (
+                                  <span
+                                    aria-hidden="true"
+                                    className="inline-flex h-8 w-full items-center justify-center rounded-lg border border-dashed border-slate-200/80 text-[10.5px] text-slate-400 dark:border-slate-800 dark:text-slate-600"
+                                  >
+                                    -
+                                  </span>
+                                )}
+                                <Button
+                                  variant="secondary"
+                                  size="sm"
+                                  className="h-8 w-full px-2 text-[11px]"
+                                  onClick={() => onSelectItem(row)}
+                                >
+                                  Detail
+                                </Button>
+                              </div>
                               {isAdmin && row.status === 'QA_PASSED' ? (
                                 <Button
                                   variant="success"
                                   size="sm"
                                   disabled={busy}
+                                  className="h-8 w-full px-2.5 text-[11px]"
                                   onClick={() => openApprovalModal(row)}
                                   title="Setujui rilis produksi (APPROVED_PROD)"
                                 >
@@ -670,24 +699,6 @@ export function QueuePage({
                                   Approve Prod
                                 </Button>
                               ) : null}
-                              {stagingHref ? (
-                                <a
-                                  href={stagingHref}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] font-medium text-blue-700 hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-900 dark:text-blue-300"
-                                >
-                                  Staging
-                                  <Icon name="externalLink" size={12} />
-                                </a>
-                              ) : null}
-                              <Button
-                                variant="secondary"
-                                size="sm"
-                                onClick={() => onSelectItem(row)}
-                              >
-                                Detail
-                              </Button>
                             </div>
                           </TableCell>
                         </TableRow>
