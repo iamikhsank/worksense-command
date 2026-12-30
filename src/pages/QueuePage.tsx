@@ -46,8 +46,11 @@ import type {
 } from '../types';
 import {
   exportQueueToCsv,
+  formatNowWib,
+  hasApprovedByOwnerTag,
   hasBriefReadyTag,
   hasFixRequiredTag,
+  hasNotApprovedByOwnerTag,
   parseWibTimestamp,
   resolveQueueAudit,
   safeNumber,
@@ -117,7 +120,15 @@ export function QueuePage({
   const [approvalNote, setApprovalNote] = useState('');
   const [approvalSaving, setApprovalSaving] = useState(false);
 
-  useBodyScrollLock(Boolean(selectedItem || approvalTarget));
+  // Not Approved / Rejection modal state
+  const [rejectTarget, setRejectTarget] = useState<BuilderQueueRow | null>(null);
+  const [rejectStatus, setRejectStatus] = useState<'NEEDS_HUMAN_REVIEW' | 'QA_FAILED'>(
+    'NEEDS_HUMAN_REVIEW'
+  );
+  const [rejectReason, setRejectReason] = useState('');
+  const [rejectSaving, setRejectSaving] = useState(false);
+
+  useBodyScrollLock(Boolean(selectedItem || approvalTarget || rejectTarget));
 
   const latestQaPassedByQueueId = useMemo(() => {
     const map = new Map<string, QaLogRow>();
@@ -279,6 +290,41 @@ export function QueuePage({
     }
   };
 
+  const openRejectModal = (row: BuilderQueueRow) => {
+    setRejectTarget(row);
+    setRejectStatus(row.status === 'QA_FAILED' ? 'QA_FAILED' : 'NEEDS_HUMAN_REVIEW');
+    setRejectReason('');
+  };
+
+  const handleConfirmReject = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!rejectTarget) return;
+    setRejectSaving(true);
+    const stamp = formatNowWib();
+    const cleanReason = rejectReason.trim();
+    const tagParts = [
+      `[NOT_APPROVED_BY_OWNER ${stamp} WIB${cleanReason ? ` | ${cleanReason}` : ''}]`
+    ];
+    if (rejectStatus === 'QA_FAILED' && !hasFixRequiredTag(rejectTarget.notes)) {
+      tagParts.push('[FIX_REQUIRED]');
+    }
+    const existingNotes = safeText(rejectTarget.notes, '');
+    const mergedNotes =
+      existingNotes && existingNotes !== '-'
+        ? `${tagParts.join(' ')} ${existingNotes}`
+        : tagParts.join(' ');
+    const ok = await onUpdateQueue({
+      queue_id: rejectTarget.queue_id,
+      status: rejectStatus,
+      notes: mergedNotes
+    });
+    setRejectSaving(false);
+    if (ok) {
+      setRejectTarget(null);
+      setRejectReason('');
+    }
+  };
+
   const handleInlineStatusChange = async (queueId: string, nextStatus: QueueStatus) => {
     if (nextStatus === 'APPROVED_PROD') {
       const target = queue.find((item) => item.queue_id === queueId);
@@ -319,7 +365,7 @@ export function QueuePage({
     <div className="animate-fade-in space-y-5">
       <PageHeader
         title="Delivery Pipeline"
-        subtitle="Antrean lengkap BUILDER_QUEUE (12/12 kolom) dengan kontrol 11 status, catatan, dan reset retry."
+        subtitle="Antrean lengkap BUILDER_QUEUE (14/14 kolom) dengan kontrol 12 status, approval produksi, catatan, dan reset retry."
         actions={
           <>
             <Button variant="secondary" size="sm" onClick={handleExport} disabled={filtered.length === 0}>
@@ -562,12 +608,13 @@ export function QueuePage({
                 <Table>
                   <TableHead>
                     <TableRow>
-                      <TableHeaderCell>ID &amp; Aktivitas WIB</TableHeaderCell>
-                      <TableHeaderCell>Proyek &amp; Target Builder</TableHeaderCell>
-                      <TableHeaderCell>Pod &amp; Jalur</TableHeaderCell>
-                      <TableHeaderCell>Est / Retry</TableHeaderCell>
-                      <TableHeaderCell>Status</TableHeaderCell>
-                      <TableHeaderCell className="text-right">Aksi</TableHeaderCell>
+                      <TableHeaderCell className="px-2 py-2.5 2xl:px-3">ID &amp; Aktivitas</TableHeaderCell>
+                      <TableHeaderCell className="px-2 py-2.5 2xl:px-3">Proyek &amp; Builder</TableHeaderCell>
+                      <TableHeaderCell className="px-1.5 py-2.5 2xl:px-3">Pod &amp; Jalur</TableHeaderCell>
+                      <TableHeaderCell className="px-1.5 py-2.5 2xl:px-2.5">Est / Retry</TableHeaderCell>
+                      <TableHeaderCell className="px-1.5 py-2.5 2xl:px-2.5">Status</TableHeaderCell>
+                      <TableHeaderCell className="px-1.5 py-2.5 text-center 2xl:px-2.5">Approval</TableHeaderCell>
+                      <TableHeaderCell className="px-2 py-2.5 text-right 2xl:px-3">Aksi</TableHeaderCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
@@ -575,33 +622,48 @@ export function QueuePage({
                       const stagingHref = safeUrl(row.staging_url);
                       const busy = updatingId === row.queue_id;
                       const audit = resolveQueueAudit(row);
+                      const isApproved =
+                        row.status === 'APPROVED_PROD' || row.status === 'MERGED_DONE';
+                      const canApprove = row.status === 'QA_PASSED';
+                      const isClosed =
+                        row.status === 'MERGED_DONE' ||
+                        row.status === 'DROPPED' ||
+                        row.status === 'ARCHIVED';
+                      const isNotApproved =
+                        row.status === 'NEEDS_HUMAN_REVIEW' ||
+                        row.status === 'QA_FAILED' ||
+                        (!isApproved && hasNotApprovedByOwnerTag(row.notes));
+                      const hasOwnerApprovalTag = hasApprovedByOwnerTag(row.notes);
                       return (
                         <TableRow key={row.queue_id}>
-                          <TableCell className="min-w-[185px] whitespace-nowrap align-middle">
-                            <div className="font-mono text-xs font-semibold text-slate-900 dark:text-white">
+                          <TableCell className="whitespace-nowrap px-2 py-2.5 align-middle 2xl:px-3">
+                            <div className="font-mono text-[11px] font-semibold text-slate-900 2xl:text-xs dark:text-white">
                               {row.queue_id}
                             </div>
                             <div
                               className={
                                 audit.hasDistinctUpdate
-                                  ? 'mt-0.5 text-[11px] font-medium tabular-nums text-blue-700 dark:text-blue-400'
-                                  : 'mt-0.5 text-[11px] tabular-nums text-slate-600 dark:text-slate-300'
+                                  ? 'mt-0.5 text-[10.5px] font-medium tabular-nums text-blue-700 2xl:text-[11px] dark:text-blue-400'
+                                  : 'mt-0.5 text-[10.5px] tabular-nums text-slate-600 2xl:text-[11px] dark:text-slate-300'
                               }
                             >
-                              Diubah {audit.updatedAtWib} WIB
+                              Diubah {audit.updatedAtWib}
                             </div>
-                            <div className="mt-0.5 text-[10.5px] tabular-nums text-slate-500 dark:text-slate-400">
+                            <div className="mt-0.5 max-w-[138px] truncate text-[10px] tabular-nums text-slate-500 2xl:max-w-[190px] 2xl:text-[10.5px] dark:text-slate-400">
                               {audit.hasDistinctUpdate
-                                ? `${audit.updatedBy} | Dibuat ${audit.createdAtWib}`
-                                : `Dibuat ${audit.createdAtWib} WIB`}
+                                ? `${audit.updatedBy} | ${audit.createdAtWib}`
+                                : `Dibuat ${audit.createdAtWib}`}
                             </div>
                           </TableCell>
-                          <TableCell className="max-w-[280px] align-middle">
-                            <div className="truncate font-semibold text-slate-900 dark:text-white">
+                          <TableCell className="w-[155px] max-w-[155px] px-2 py-2.5 align-middle xl:w-[165px] xl:max-w-[165px] 2xl:w-auto 2xl:max-w-[240px] 2xl:px-3">
+                            <div
+                              className="truncate text-[11.5px] font-semibold text-slate-900 2xl:text-xs dark:text-white"
+                              title={safeText(row.project_name)}
+                            >
                               {safeText(row.project_name)}
                             </div>
-                            <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600 dark:text-slate-300">
-                              <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10.5px] text-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                            <div className="mt-1 flex flex-wrap items-center gap-1 text-[10.5px] text-slate-600 2xl:text-[11px] dark:text-slate-300">
+                              <span className="max-w-full truncate rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-700 2xl:text-[10.5px] dark:bg-slate-800 dark:text-slate-200">
                                 {safeText(row.target_builder)}
                               </span>
                               {hasBriefReadyTag(row.notes) ? (
@@ -616,23 +678,23 @@ export function QueuePage({
                               ) : null}
                             </div>
                           </TableCell>
-                          <TableCell className="whitespace-nowrap align-middle">
-                            <div className="text-xs font-semibold text-slate-800 dark:text-slate-100">
+                          <TableCell className="whitespace-nowrap px-1.5 py-2.5 align-middle 2xl:px-3">
+                            <div className="text-[11px] font-semibold text-slate-800 2xl:text-xs dark:text-slate-100">
                               {safeText(row.owner_pod)}
                             </div>
                             <div className="mt-1">
                               <StatusBadge value={row.exec_target} compact dot={false} />
                             </div>
                           </TableCell>
-                          <TableCell className="whitespace-nowrap align-middle tabular-nums">
-                            <div className="text-xs font-medium text-slate-800 dark:text-slate-100">
+                          <TableCell className="whitespace-nowrap px-1.5 py-2.5 align-middle tabular-nums 2xl:px-2.5">
+                            <div className="text-[11px] font-medium text-slate-800 2xl:text-xs dark:text-slate-100">
                               {safeNumber(row.est_minutes)} mnt
                             </div>
-                            <div className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">
+                            <div className="mt-0.5 text-[10px] text-slate-600 2xl:text-[11px] dark:text-slate-300">
                               Retry: {safeNumber(row.retry_count)}/2
                             </div>
                           </TableCell>
-                          <TableCell className="w-[186px] whitespace-nowrap align-middle">
+                          <TableCell className="whitespace-nowrap px-1.5 py-2.5 align-middle 2xl:px-2.5">
                             {isAdmin ? (
                               <select
                                 aria-label={`Ubah status ${row.queue_id}`}
@@ -644,7 +706,7 @@ export function QueuePage({
                                     e.target.value as QueueStatus
                                   )
                                 }
-                                className="h-8 w-[172px] cursor-pointer rounded-lg border border-slate-200 bg-white px-2 text-xs font-medium text-slate-900 focus:border-blue-500 focus:outline-none disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                                className="h-8 w-[158px] cursor-pointer rounded-lg border border-slate-200 bg-white px-1.5 text-[10.5px] font-medium text-slate-900 focus:border-blue-500 focus:outline-none disabled:opacity-60 2xl:w-[174px] 2xl:px-2 2xl:text-[11.5px] dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                               >
                                 {QUEUE_STATUS_OPTIONS.map((st) => (
                                   <option key={st} value={st}>
@@ -656,49 +718,102 @@ export function QueuePage({
                               <StatusBadge value={row.status} />
                             )}
                           </TableCell>
-                          <TableCell className="w-[176px] whitespace-nowrap align-middle text-right">
-                            <div className="ml-auto flex w-[148px] flex-col gap-1.5">
-                              <div className="grid grid-cols-[80px_62px] items-center gap-1.5">
-                                {stagingHref ? (
-                                  <a
-                                    href={stagingHref}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex h-8 w-full cursor-pointer items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-medium text-blue-700 transition hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-900 dark:text-blue-300 dark:hover:bg-slate-800"
-                                  >
-                                    Staging
-                                    <Icon name="externalLink" size={12} />
-                                  </a>
-                                ) : (
-                                  <span
-                                    aria-hidden="true"
-                                    className="inline-flex h-8 w-full items-center justify-center rounded-lg border border-dashed border-slate-200/80 text-[10.5px] text-slate-400 dark:border-slate-800 dark:text-slate-600"
-                                  >
-                                    -
-                                  </span>
-                                )}
-                                <Button
-                                  variant="secondary"
-                                  size="sm"
-                                  className="h-8 w-full px-2 text-[11px]"
-                                  onClick={() => onSelectItem(row)}
+                          <TableCell className="whitespace-nowrap px-1.5 py-2.5 align-middle 2xl:px-2.5">
+                            {isAdmin ? (
+                              <div className="mx-auto flex w-[104px] flex-col gap-1 2xl:w-[114px]">
+                                <button
+                                  type="button"
+                                  disabled={busy || (!canApprove && !isApproved)}
+                                  aria-pressed={isApproved}
+                                  onClick={() => {
+                                    if (canApprove) openApprovalModal(row);
+                                  }}
+                                  title={
+                                    isApproved
+                                      ? 'Sudah disetujui untuk rilis produksi'
+                                      : canApprove
+                                        ? 'Setujui rilis produksi (APPROVED_PROD)'
+                                        : 'Tombol Approved aktif setelah status QA_PASSED dengan bukti di QA_LOGS'
+                                  }
+                                  className={
+                                    isApproved
+                                      ? 'inline-flex h-7 w-full items-center justify-center gap-1 rounded-md border border-emerald-700 bg-emerald-700 px-1.5 text-[10.5px] font-semibold text-white disabled:cursor-default disabled:opacity-95 2xl:px-2 2xl:text-[11px]'
+                                      : canApprove
+                                        ? 'inline-flex h-7 w-full cursor-pointer items-center justify-center gap-1 rounded-md border border-emerald-700 bg-emerald-700 px-1.5 text-[10.5px] font-semibold text-white transition hover:bg-emerald-800 disabled:opacity-50 2xl:px-2 2xl:text-[11px]'
+                                        : 'inline-flex h-7 w-full cursor-not-allowed items-center justify-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-1.5 text-[10.5px] font-medium text-slate-400 2xl:px-2 2xl:text-[11px] dark:border-slate-700/80 dark:bg-slate-900/60 dark:text-slate-500'
+                                  }
                                 >
-                                  Detail
-                                </Button>
+                                  <Icon name="checkCircle" size={12} />
+                                  Approved
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busy || isClosed}
+                                  aria-pressed={isNotApproved}
+                                  onClick={() => openRejectModal(row)}
+                                  title={
+                                    isClosed
+                                      ? 'Item sudah ditutup'
+                                      : isNotApproved
+                                        ? 'Berstatus Not Approved. Klik untuk perbarui alasan atau status.'
+                                        : 'Tolak / tahan rilis dan catat [NOT_APPROVED_BY_OWNER]'
+                                  }
+                                  className={
+                                    isClosed
+                                      ? 'inline-flex h-7 w-full cursor-not-allowed items-center justify-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-1.5 text-[10.5px] font-medium text-slate-400 2xl:px-2 2xl:text-[11px] dark:border-slate-700/80 dark:bg-slate-900/60 dark:text-slate-500'
+                                      : isNotApproved
+                                        ? 'inline-flex h-7 w-full cursor-pointer items-center justify-center gap-1 rounded-md border border-rose-600 bg-rose-600 px-1.5 text-[10.5px] font-semibold text-white transition hover:bg-rose-700 disabled:opacity-50 2xl:px-2 2xl:text-[11px]'
+                                        : 'inline-flex h-7 w-full cursor-pointer items-center justify-center gap-1 rounded-md border border-rose-200 bg-white px-1.5 text-[10.5px] font-medium text-rose-700 transition hover:bg-rose-50 disabled:opacity-50 2xl:px-2 2xl:text-[11px] dark:border-rose-500/40 dark:bg-rose-500/10 dark:text-rose-300 dark:hover:bg-rose-500/20'
+                                  }
+                                >
+                                  <Icon name="cancelCircle" size={12} />
+                                  Not Approved
+                                </button>
                               </div>
-                              {isAdmin && row.status === 'QA_PASSED' ? (
-                                <Button
-                                  variant="success"
-                                  size="sm"
-                                  disabled={busy}
-                                  className="h-8 w-full px-2.5 text-[11px]"
-                                  onClick={() => openApprovalModal(row)}
-                                  title="Setujui rilis produksi (APPROVED_PROD)"
+                            ) : (
+                              <div className="flex justify-center">
+                                {isApproved || hasOwnerApprovalTag ? (
+                                  <Badge variant="success" className="text-[10.5px]">
+                                    Approved
+                                  </Badge>
+                                ) : isNotApproved ? (
+                                  <Badge variant="error" className="text-[10.5px]">
+                                    Not Approved
+                                  </Badge>
+                                ) : (
+                                  <span className="text-[11px] text-slate-400">-</span>
+                                )}
+                              </div>
+                            )}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap px-2 py-2.5 align-middle text-right 2xl:px-3">
+                            <div className="ml-auto flex w-[72px] flex-col gap-1 2xl:w-[82px]">
+                              {stagingHref ? (
+                                <a
+                                  href={stagingHref}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex h-7 w-full cursor-pointer items-center justify-center gap-1 rounded-md border border-slate-200 bg-white px-1.5 text-[10.5px] font-medium text-blue-700 transition hover:bg-blue-50 2xl:px-2 2xl:text-[11px] dark:border-slate-700 dark:bg-slate-900 dark:text-blue-300 dark:hover:bg-slate-800"
                                 >
-                                  <Icon name="checkCircle" size={13} />
-                                  Approve Prod
-                                </Button>
-                              ) : null}
+                                  Staging
+                                  <Icon name="externalLink" size={11} />
+                                </a>
+                              ) : (
+                                <span
+                                  aria-hidden="true"
+                                  className="inline-flex h-7 w-full items-center justify-center rounded-md border border-dashed border-slate-200/80 text-[10.5px] text-slate-400 dark:border-slate-800 dark:text-slate-600"
+                                >
+                                  -
+                                </span>
+                              )}
+                              <Button
+                                variant="secondary"
+                                size="xs"
+                                className="h-7 w-full px-1.5 text-[10.5px] 2xl:px-2 2xl:text-[11px]"
+                                onClick={() => onSelectItem(row)}
+                              >
+                                Detail
+                              </Button>
                             </div>
                           </TableCell>
                         </TableRow>
@@ -715,6 +830,17 @@ export function QueuePage({
                 const stagingHref = safeUrl(row.staging_url);
                 const busy = updatingId === row.queue_id;
                 const audit = resolveQueueAudit(row);
+                const isApproved =
+                  row.status === 'APPROVED_PROD' || row.status === 'MERGED_DONE';
+                const canApprove = row.status === 'QA_PASSED';
+                const isClosed =
+                  row.status === 'MERGED_DONE' ||
+                  row.status === 'DROPPED' ||
+                  row.status === 'ARCHIVED';
+                const isNotApproved =
+                  row.status === 'NEEDS_HUMAN_REVIEW' ||
+                  row.status === 'QA_FAILED' ||
+                  (!isApproved && hasNotApprovedByOwnerTag(row.notes));
                 return (
                   <div
                     key={`m-${row.queue_id}`}
@@ -750,45 +876,70 @@ export function QueuePage({
                       <Badge variant="neutral">{row.target_builder}</Badge>
                       <Badge variant="neutral">{row.exec_target}</Badge>
                       <span className="tabular-nums">
-                        Est {safeNumber(row.est_minutes)}m &middot; Retry {safeNumber(row.retry_count)}/2
+                        Est {safeNumber(row.est_minutes)}m | Retry {safeNumber(row.retry_count)}/2
                       </span>
                     </div>
                     {isAdmin ? (
-                      <div className="mt-3">
-                        <label className="mb-1 block text-[11px] font-medium text-slate-600 dark:text-slate-300">
-                          Ubah Status
-                        </label>
-                        <select
-                          aria-label={`Ubah status ${row.queue_id}`}
-                          value={row.status}
-                          disabled={busy}
-                          onChange={(e) =>
-                            void handleInlineStatusChange(
-                              row.queue_id,
-                              e.target.value as QueueStatus
-                            )
-                          }
-                          className="min-h-[44px] w-full rounded-lg border border-slate-200 bg-white px-3 text-base text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
-                        >
-                          {QUEUE_STATUS_OPTIONS.map((st) => (
-                            <option key={st} value={st}>
-                              {st}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    ) : null}
-                    {isAdmin && row.status === 'QA_PASSED' ? (
-                      <Button
-                        variant="success"
-                        size="sm"
-                        disabled={busy}
-                        className="mt-3 min-h-[44px] w-full"
-                        onClick={() => openApprovalModal(row)}
-                      >
-                        <Icon name="checkCircle" size={14} />
-                        Approve for Production
-                      </Button>
+                      <>
+                        <div className="mt-3">
+                          <label className="mb-1 block text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                            Ubah Status
+                          </label>
+                          <select
+                            aria-label={`Ubah status ${row.queue_id}`}
+                            value={row.status}
+                            disabled={busy}
+                            onChange={(e) =>
+                              void handleInlineStatusChange(
+                                row.queue_id,
+                                e.target.value as QueueStatus
+                              )
+                            }
+                            className="min-h-[44px] w-full rounded-lg border border-slate-200 bg-white px-3 text-base text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                          >
+                            {QUEUE_STATUS_OPTIONS.map((st) => (
+                              <option key={st} value={st}>
+                                {st}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div className="mt-3">
+                          <span className="mb-1 block text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                            Approval Produksi
+                          </span>
+                          <div className="grid grid-cols-2 gap-2">
+                            <Button
+                              variant={isApproved || canApprove ? 'success' : 'secondary'}
+                              size="sm"
+                              disabled={busy || !canApprove}
+                              aria-pressed={isApproved}
+                              className="min-h-[44px] w-full"
+                              onClick={() => {
+                                if (canApprove) openApprovalModal(row);
+                              }}
+                            >
+                              <Icon name="checkCircle" size={14} />
+                              Approved
+                            </Button>
+                            <Button
+                              variant={isNotApproved ? 'primary' : 'destructive'}
+                              size="sm"
+                              disabled={busy || isClosed}
+                              aria-pressed={isNotApproved}
+                              className={
+                                isNotApproved
+                                  ? 'min-h-[44px] w-full bg-rose-600 text-white hover:bg-rose-700 dark:bg-rose-600 dark:hover:bg-rose-700'
+                                  : 'min-h-[44px] w-full'
+                              }
+                              onClick={() => openRejectModal(row)}
+                            >
+                              <Icon name="cancelCircle" size={14} />
+                              Not Approved
+                            </Button>
+                          </div>
+                        </div>
+                      </>
                     ) : null}
                     <div className="mt-3 flex items-center gap-2">
                       {stagingHref ? (
@@ -1037,7 +1188,7 @@ export function QueuePage({
                   </p>
                 </div>
                 <div className="col-span-2">
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400">Staging URL</span>
+                  <span className="block text-[11px] text-slate-500 dark:text-slate-400">Staging URL</span>
                   {safeUrl(selectedItem.staging_url) ? (
                     <a
                       href={safeUrl(selectedItem.staging_url)!}
@@ -1078,22 +1229,42 @@ export function QueuePage({
                           : 'Belum ada entri QA_PASSED di tab QA_LOGS.'}
                       </p>
                     </div>
-                    <Button
-                      variant="success"
-                      size="sm"
-                      disabled={!latestQaPassedByQueueId.has(selectedItem.queue_id)}
-                      onClick={() => openApprovalModal(selectedItem)}
-                    >
-                      <Icon name="checkCircle" size={14} />
-                      Approve for Production
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        onClick={() => openRejectModal(selectedItem)}
+                      >
+                        <Icon name="cancelCircle" size={14} />
+                        Not Approved
+                      </Button>
+                      <Button
+                        variant="success"
+                        size="sm"
+                        disabled={!latestQaPassedByQueueId.has(selectedItem.queue_id)}
+                        onClick={() => openApprovalModal(selectedItem)}
+                      >
+                        <Icon name="checkCircle" size={14} />
+                        Approved
+                      </Button>
+                    </div>
                   </div>
                 </div>
               ) : isAdmin && selectedItem.status === 'STAGING_DEPLOYED' ? (
-                <div className="rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5 text-[11px] text-slate-600 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-300">
-                  Tombol Approve for Production akan aktif setelah status menjadi{' '}
-                  <span className="font-semibold text-slate-900 dark:text-white">QA_PASSED</span>{' '}
-                  dengan riwayat verdict di tab QA_LOGS.
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/80 px-3.5 py-2.5 text-[11px] text-slate-600 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-300">
+                  <span>
+                    Tombol Approved aktif setelah status menjadi{' '}
+                    <span className="font-semibold text-slate-900 dark:text-white">QA_PASSED</span>{' '}
+                    dengan riwayat verdict di tab QA_LOGS.
+                  </span>
+                  <Button
+                    variant="destructive"
+                    size="xs"
+                    onClick={() => openRejectModal(selectedItem)}
+                  >
+                    <Icon name="cancelCircle" size={12} />
+                    Not Approved
+                  </Button>
                 </div>
               ) : null}
 
@@ -1122,7 +1293,7 @@ export function QueuePage({
 
                   <div>
                     <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200">
-                      Status Pipeline (11 Status Valid)
+                      Status Pipeline (12 Status Valid)
                     </label>
                     <select
                       value={drawerStatus}
@@ -1293,6 +1464,113 @@ export function QueuePage({
               >
                 <Icon name="checkCircle" size={14} />
                 {approvalSaving ? 'Menyimpan Approval...' : 'Konfirmasi Approve Production'}
+              </Button>
+            </div>
+          </form>
+        ) : null}
+      </FormModal>
+
+      {/* Not Approved Confirmation Modal */}
+      <FormModal
+        open={Boolean(rejectTarget)}
+        title="Not Approved"
+        subtitle="Tahan rilis produksi atau kembalikan ke pod owner dengan jejak [NOT_APPROVED_BY_OWNER]."
+        onClose={() => {
+          if (!rejectSaving) {
+            setRejectTarget(null);
+            setRejectReason('');
+          }
+        }}
+      >
+        {rejectTarget ? (
+          <form onSubmit={handleConfirmReject} className="space-y-4">
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs dark:border-slate-800 dark:bg-slate-900/70">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-mono font-semibold text-slate-900 dark:text-white">
+                  {rejectTarget.queue_id}
+                </span>
+                <StatusBadge value={rejectTarget.status} compact />
+              </div>
+              <p className="mt-1 font-semibold text-slate-900 dark:text-white">
+                {safeText(rejectTarget.project_name)}
+              </p>
+              <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">
+                {rejectTarget.owner_pod} | {rejectTarget.target_builder} | {rejectTarget.exec_target}
+              </p>
+            </div>
+
+            <div>
+              <span className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-200">
+                Status Tujuan
+              </span>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => setRejectStatus('NEEDS_HUMAN_REVIEW')}
+                  className={
+                    rejectStatus === 'NEEDS_HUMAN_REVIEW'
+                      ? 'cursor-pointer rounded-xl border border-rose-500 bg-rose-50 p-3 text-left text-xs dark:border-rose-500/80 dark:bg-rose-950/40'
+                      : 'cursor-pointer rounded-xl border border-slate-200 bg-white p-3 text-left text-xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800'
+                  }
+                >
+                  <div className="font-semibold text-slate-900 dark:text-white">
+                    NEEDS_HUMAN_REVIEW
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">
+                    Tahan di antrean review Owner (stop auto-deploy).
+                  </p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRejectStatus('QA_FAILED')}
+                  className={
+                    rejectStatus === 'QA_FAILED'
+                      ? 'cursor-pointer rounded-xl border border-rose-500 bg-rose-50 p-3 text-left text-xs dark:border-rose-500/80 dark:bg-rose-950/40'
+                      : 'cursor-pointer rounded-xl border border-slate-200 bg-white p-3 text-left text-xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:hover:bg-slate-800'
+                  }
+                >
+                  <div className="font-semibold text-slate-900 dark:text-white">QA_FAILED</div>
+                  <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">
+                    Kembalikan ke pod owner untuk revisi otomatis ([FIX_REQUIRED]).
+                  </p>
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="ws-reject-reason"
+                className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-200"
+              >
+                Alasan / Catatan Revisi (opsional)
+              </label>
+              <Input
+                id="ws-reject-reason"
+                value={rejectReason}
+                maxLength={240}
+                onChange={(e) => setRejectReason(e.target.value)}
+                placeholder="Contoh: Perbaiki header mobile dan label KPI sebelum rilis"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <Button
+                variant="secondary"
+                disabled={rejectSaving}
+                onClick={() => {
+                  setRejectTarget(null);
+                  setRejectReason('');
+                }}
+              >
+                Batal
+              </Button>
+              <Button
+                type="submit"
+                disabled={rejectSaving}
+                className="border-transparent bg-rose-600 text-white hover:bg-rose-700 dark:bg-rose-600 dark:hover:bg-rose-700"
+              >
+                <Icon name="cancelCircle" size={14} />
+                {rejectSaving ? 'Menyimpan...' : 'Konfirmasi Not Approved'}
               </Button>
             </div>
           </form>

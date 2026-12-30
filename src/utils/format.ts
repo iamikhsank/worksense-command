@@ -145,6 +145,14 @@ export function hasFixRequiredTag(notes: string): boolean {
   return safeText(notes, '').includes('[FIX_REQUIRED]');
 }
 
+export function hasApprovedByOwnerTag(notes: string): boolean {
+  return safeText(notes, '').includes('[APPROVED_BY_OWNER');
+}
+
+export function hasNotApprovedByOwnerTag(notes: string): boolean {
+  return safeText(notes, '').includes('[NOT_APPROVED_BY_OWNER');
+}
+
 export function isRecordAdmin(permissions: string[] | undefined): boolean {
   if (!Array.isArray(permissions)) return false;
   return permissions.includes('*');
