@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { OWNER_AVATAR_DATA_URI } from '../assets/ownerAvatar';
 import {
   APP_CONFIG,
@@ -95,6 +95,18 @@ export function Layout({
   const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
 
   useBodyScrollLock(mobileDrawerOpen);
+
+  useEffect(() => {
+    if (!mobileDrawerOpen && !mobileToolsOpen) return;
+    const onKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        setMobileDrawerOpen(false);
+        setMobileToolsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileDrawerOpen, mobileToolsOpen]);
 
   const navItems: NavItem[] = [
     {
@@ -548,7 +560,7 @@ export function Layout({
       >
         {/* Sticky Topbar (Req 5: z-30, clean mobile header with show/hide tools toggle) */}
         <header className="sticky top-0 z-30 border-b border-slate-200 bg-white dark:border-slate-800 dark:bg-[#0C111D]">
-          <div className="flex min-h-[64px] items-center justify-between gap-2 px-3 py-2 sm:px-6">
+          <div className="flex h-14 items-center justify-between gap-2 px-3 sm:h-auto sm:min-h-[64px] sm:px-6 sm:py-2">
             {/* Left cluster: Mobile Menu + Active Section Title + Single-Line Subtitle */}
             <div className="flex min-w-0 flex-1 items-center gap-2.5">
               <button
@@ -703,7 +715,12 @@ export function Layout({
                   onClick={onRefresh}
                   disabled={isLoading}
                   aria-label="Segarkan data"
-                  className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                  className={cx(
+                    'inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-700 transition dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200',
+                    isLoading
+                      ? 'cursor-not-allowed opacity-60'
+                      : 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800'
+                  )}
                 >
                   <Icon
                     name="refresh"
@@ -790,7 +807,12 @@ export function Layout({
                   type="button"
                   onClick={onRefresh}
                   disabled={isLoading}
-                  className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+                  className={cx(
+                    'inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-700 transition dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200',
+                    isLoading
+                      ? 'cursor-not-allowed opacity-60'
+                      : 'cursor-pointer hover:bg-slate-50'
+                  )}
                 >
                   <Icon
                     name="refresh"

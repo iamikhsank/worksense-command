@@ -156,6 +156,7 @@ export default function App() {
         lastSyncMsRef.current = Date.now();
         const normalized: OpsBootstrapData = {
           ...res.data,
+          roster: Array.isArray(res.data.roster) ? res.data.roster : [],
           signals: Array.isArray(res.data.signals) ? res.data.signals : [],
           ownerNotes: Array.isArray(res.data.ownerNotes) ? res.data.ownerNotes : []
         };
@@ -216,6 +217,7 @@ export default function App() {
       }
       const normalized: OpsBootstrapData = {
         ...res.data,
+        roster: Array.isArray(res.data.roster) ? res.data.roster : [],
         signals: Array.isArray(res.data.signals) ? res.data.signals : [],
         ownerNotes: Array.isArray(res.data.ownerNotes) ? res.data.ownerNotes : []
       };
@@ -249,12 +251,22 @@ export default function App() {
     setAuthReady(false);
   }, []);
 
-  const navigate = useCallback((target: AppRoute) => {
-    setRoute(target);
-    if (typeof window !== 'undefined') {
-      window.location.hash = target;
-    }
-  }, []);
+  const navigate = useCallback(
+    (target: AppRoute) => {
+      setRoute(target);
+      if (typeof window !== 'undefined') {
+        window.location.hash = target;
+      }
+      if (
+        target === '/roster' &&
+        authReady &&
+        Date.now() - lastSyncMsRef.current >= VISIBILITY_REFRESH_MIN_GAP_MS
+      ) {
+        void loadData(false, true, true);
+      }
+    },
+    [authReady, loadData]
+  );
 
   const triggerQuickSearch = useCallback(() => {
     setFilterPaneOpen(true);

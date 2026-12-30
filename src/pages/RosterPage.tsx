@@ -51,7 +51,7 @@ export function RosterPage({
   const [updatingPodId, setUpdatingPodId] = useState<string | null>(null);
 
   const activeCount = roster.filter((r) => r.status.toUpperCase() === 'ACTIVE').length;
-  const totalPods = roster.length || 7;
+  const totalPods = roster.length;
   const healthPct = totalPods > 0 ? Math.round((activeCount / totalPods) * 100) : 0;
   const totalCloudNodes = roster.length * 2;
   const nowWibHour = useMemo(() => getCurrentWibHourFloat(), []);
@@ -180,7 +180,7 @@ export function RosterPage({
     <div className="animate-fade-in space-y-5">
       <PageHeader
         title="Agent Operations"
-        subtitle="Pantau kesiapan 7 pod agent (9/9 kolom AGENT_ROSTER), peta jadwal 24 jam WIB, dan kontrol status aktif/pause."
+        subtitle={`Pantau kesiapan ${roster.length} pod agent (9/9 kolom live AGENT_ROSTER), peta jadwal 24 jam WIB, dan kontrol status aktif/pause.`}
       />
 
       <section className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
@@ -437,7 +437,7 @@ export function RosterPage({
                     <div
                       key={`tl-${pod.pod_id}`}
                       className={cx(
-                        'relative grid grid-cols-1 items-center gap-2 overflow-visible sm:grid-cols-[130px_1fr_188px]',
+                        'relative grid grid-cols-1 items-center gap-2 overflow-visible sm:grid-cols-[130px_1fr_228px]',
                         rowHasActiveMarker ? 'z-50' : 'z-0'
                       )}
                     >
@@ -569,7 +569,7 @@ export function RosterPage({
               </div>
 
               {/* Dynamic X-axis Labels */}
-              <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-[130px_1fr_188px]">
+              <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-[130px_1fr_228px]">
                 <div className="hidden sm:block" />
                 <div className="flex items-center justify-between font-mono text-[10.5px] font-medium text-slate-600 dark:text-slate-300">
                   {axisMarks.map((mark) => (
@@ -587,7 +587,7 @@ export function RosterPage({
           <section className="space-y-3">
             <div>
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                Direktori Lengkap 7 Pod Agent (9/9 Kolom AGENT_ROSTER)
+                Direktori Lengkap {roster.length} Pod Agent (9/9 Kolom AGENT_ROSTER)
               </h3>
               <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
                 Menampilkan pod_id, email, tier, web_role, agy_role, jadwal WIB, v1_avoid_slots, dan kontrol status Admin.

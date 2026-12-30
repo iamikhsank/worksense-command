@@ -70,6 +70,7 @@ export function getStoredApiConfig(): ApiConnectionConfig {
 }
 
 export function saveApiConfig(apiUrl: string, token: string): void {
+  demoStore = null;
   if (typeof window === 'undefined') return;
   window.localStorage.setItem(STORAGE_API_URL_KEY, apiUrl.trim());
   window.localStorage.setItem(STORAGE_API_TOKEN_KEY, token.trim());
@@ -77,6 +78,7 @@ export function saveApiConfig(apiUrl: string, token: string): void {
 }
 
 export function clearApiConfig(): void {
+  demoStore = null;
   if (typeof window === 'undefined') return;
   window.localStorage.removeItem(STORAGE_API_TOKEN_KEY);
   window.localStorage.removeItem(STORAGE_DEMO_MODE_KEY);
@@ -133,6 +135,7 @@ async function invokeGasHttpApi<T>(fnName: string, args: unknown[] = []): Promis
     const payload = args.length <= 1 ? args[0] : args;
     const res = await fetch(cfg.apiUrl, {
       method: 'POST',
+      cache: 'no-store',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       redirect: 'follow',
       signal: controller.signal,
@@ -336,7 +339,7 @@ function forbiddenDemo<T>(permission: string): RpcResponse<T> {
 export const gasClient = {
   isProductionGas: isGasRuntime,
 
-  async getBootstrapData(forceRefresh = false): Promise<RpcResponse<OpsBootstrapData>> {
+  async getBootstrapData(forceRefresh = true): Promise<RpcResponse<OpsBootstrapData>> {
     if (isGasRuntime()) {
       return invokeGasRpc<OpsBootstrapData>('opsWeb_getBootstrapData', [Boolean(forceRefresh)]);
     }

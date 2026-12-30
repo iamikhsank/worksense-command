@@ -67,7 +67,11 @@ export function TablePagination({
           type="button"
           onClick={() => onPageChange(safePage - 1)}
           disabled={safePage <= 1}
-          className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 md:min-h-[32px] md:min-w-[32px] md:px-2.5 md:py-1"
+          className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 md:min-h-[32px] md:min-w-[32px] md:px-2.5 md:py-1 ${
+            safePage <= 1
+              ? 'cursor-not-allowed opacity-45'
+              : 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700'
+          }`}
         >
           Prev
         </button>
@@ -95,7 +99,11 @@ export function TablePagination({
           type="button"
           onClick={() => onPageChange(safePage + 1)}
           disabled={safePage >= totalPages}
-          className="inline-flex min-h-[44px] min-w-[44px] cursor-pointer items-center justify-center rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-45 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 md:min-h-[32px] md:min-w-[32px] md:px-2.5 md:py-1"
+          className={`inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-md border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 md:min-h-[32px] md:min-w-[32px] md:px-2.5 md:py-1 ${
+            safePage >= totalPages
+              ? 'cursor-not-allowed opacity-45'
+              : 'cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-700'
+          }`}
         >
           Next
         </button>

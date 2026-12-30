@@ -475,23 +475,9 @@ export function OpsMapPage({
 
   // Build live Pod-mode topology grouping queue, signals, alerts, and notes per Pod
   const podBranches = useMemo<OpsBranchNode[]>(() => {
-    const pods = roster.length > 0
-      ? roster
-      : [
-          {
-            pod_id: 'F01-COMMAND',
-            email: '',
-            tier: 'Core',
-            web_role: 'Orchestrator',
-            agy_role: 'Clasp Sync',
-            schedule_web_wib: '-',
-            schedule_agy_wib: '-',
-            v1_avoid_slots: '-',
-            status: 'ACTIVE'
-          }
-        ];
+    if (roster.length === 0) return [];
 
-    return pods.slice(0, 6).map((pod) => {
+    return roster.map((pod) => {
       const podKey = pod.pod_id.toUpperCase();
       const shortPrefix = podKey.split('-')[0];
       const matchesPod = (val: string) => {
